@@ -1772,3 +1772,183 @@ def test_all_india_josaa_nirf_state_portals_and_pro_gating(monkeypatch):
             db.commit()
         finally:
             db.close()
+
+
+def test_zero_trust_hardening_and_advanced_india_tools(monkeypatch):
+    import hashlib
+    import hmac
+    import json
+    import sqlite3
+    import uuid
+    from backend.api.all_india import _get_india_conn
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import PaymentOrder
+    from backend.api import security as sec_mod
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+
+    # 1. HKDF scope-isolated signing keys block cross-scope token forgery
+    user_subkey = sec_mod._derive_scope_key("user")
+    admin_subkey = sec_mod._derive_scope_key("admin")
+    assert user_subkey != admin_subkey
+
+    forged_payload = sec_mod._b64url_encode(
+        json.dumps({"scope": "admin", "role": "super_admin", "exp": 9999999999, "iat": 1700000000}).encode()
+    )
+    wrong_sig = hmac.new(user_subkey, forged_payload.encode("ascii"), hashlib.sha256).digest()
+    forged_admin_tok = f"v1.{forged_payload}.{sec_mod._b64url_encode(wrong_sig)}"
+    assert sec_mod.verify_admin_token(forged_admin_tok) is None
+
+    # 2. Disallowed HTTP verbs, Null-Byte URIs, Form-POST CSRF, and Cross-Origin Mutations blocked
+    assert client.delete("/api/colleges").status_code == 405
+    assert client.put("/api/admin/overview").status_code == 405
+    assert client.get("/api/colleges?search=abc%00def").status_code == 400
+
+    csrf_form = client.post(
+        "/api/leads",
+        content="full_name=Attacker&phone=9876543210",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    assert csrf_form.status_code == 415
+
+    evil_mut = client.post(
+        "/api/admin/login",
+        json={"pin": "992062"},
+        headers={"Origin": "https://evil-phishing.example"},
+    )
+    assert evil_mut.status_code == 403
+
+    # 3. Rightmost X-Forwarded-For IP extraction defeats spoofed leftmost header
+    monkeypatch.setattr(sec_mod, "TRUST_PROXY", True)
+
+    class _DummyReq:
+        headers = {"x-forwarded-for": "1.1.1.1, 8.8.8.8, 203.0.113.77"}
+        client = None
+
+    assert sec_mod.get_client_ip(_DummyReq()) == "203.0.113.77"
+
+    # 4. Read-only SQLite pragma blocks any write attempt on All-India cutoff DB
+    ro_conn = _get_india_conn()
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            ro_conn.execute("DELETE FROM nirf_rankings")
+    finally:
+        ro_conn.close()
+
+    # 5. All-India Compare, R1->R6/CSAB Drop Radar, and JoSAA Choice Mistake Auditor
+    flt = client.get("/api/india/filters").json()
+    iits = [i for i in flt["institutes"] if i["institute_type"] == "IIT"][:2]
+    nits = [i for i in flt["institutes"] if i["institute_type"] == "NIT"]
+    assert len(iits) == 2 and len(nits) >= 10
+
+    cmp_india = client.post(
+        "/api/india/compare",
+        json={
+            "institute_codes": [iits[0]["code"], iits[1]["code"]],
+            "category": "OPEN",
+            "gender": "Gender-Neutral",
+            "income_bracket": "1l_to_5l",
+            "year": 2025,
+        },
+    )
+    assert cmp_india.status_code == 200
+    cd = cmp_india.json()
+    assert len(cd["institutes"]) == 2
+    assert len(cd["branches"]) >= 5
+
+    drops_free = client.post(
+        "/api/india/round-drops",
+        json={
+            "exam": "JEE_MAIN",
+            "input_mode": "percentile",
+            "percentile": 97.8,
+            "category": "OPEN",
+            "home_state": "Maharashtra",
+        },
+    )
+    assert drops_free.status_code == 200
+    dd = drops_free.json()
+    assert dd["is_pro"] is False
+    assert len(dd["round6_unlocks"]) <= 5
+    assert len(dd["csab_watchlist"]) <= 4
+
+    # Find 2 NITs with CSE in 2025 where one closes much later than the other, place easier one FIRST -> Blunder!
+    pred_open = client.post(
+        "/api/india/predict",
+        json={
+            "exam": "JEE_MAIN",
+            "input_mode": "percentile",
+            "percentile": 99.2,
+            "category": "OPEN",
+            "home_state": "Delhi",
+            "branches": ["Computer Science"],
+        },
+    ).json()["predictions"]
+    assert len(pred_open) >= 6
+    top_nit = min(pred_open, key=lambda x: x["closing_rank"])
+    lower_nit = max(pred_open, key=lambda x: x["closing_rank"])
+
+    flawed_josaa = [
+        {"institute_code": lower_nit["institute_code"], "branch": lower_nit["branch"]},
+        {"institute_code": top_nit["institute_code"], "branch": top_nit["branch"]},
+    ]
+    jaud_free = client.post(
+        "/api/india/audit-choices",
+        json={
+            "exam": "JEE_MAIN",
+            "input_mode": "percentile",
+            "percentile": 99.2,
+            "category": "OPEN",
+            "home_state": "Delhi",
+            "choices": flawed_josaa,
+        },
+    ).json()
+    assert jaud_free["is_pro"] is False
+    assert jaud_free["summary"]["ordering_blunders"] >= 1
+    assert jaud_free["optimized_choices"] == []
+
+    # Verify Pro unlock on JoSAA Choice Auditor & R1->R6 Drop Radar
+    db = AppSessionLocal()
+    pro_key = f"CAP-PRO-{uuid.uuid4().hex[:12].upper()}"
+    order = PaymentOrder(
+        access_key=pro_key,
+        full_name="Security Pro Tester",
+        phone="9876543210",
+        plan="pro",
+        amount_inr=199,
+        utr_number=f"SECAUD{uuid.uuid4().hex[:8].upper()}",
+        status="approved",
+    )
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    ord_id = order.id
+    db.close()
+
+    try:
+        pro_tok = sec_mod.issue_entitlement_token(pro_key, "pro")
+        jaud_pro = client.post(
+            "/api/india/audit-choices",
+            headers={"X-Entitlement-Token": pro_tok},
+            json={
+                "exam": "JEE_MAIN",
+                "input_mode": "percentile",
+                "percentile": 99.2,
+                "category": "OPEN",
+                "home_state": "Delhi",
+                "choices": flawed_josaa,
+            },
+        ).json()
+        assert jaud_pro["is_pro"] is True
+        assert len(jaud_pro["optimized_choices"]) == 2
+        assert (
+            jaud_pro["optimized_choices"][0]["closing_rank"]
+            <= jaud_pro["optimized_choices"][1]["closing_rank"]
+        )
+    finally:
+        db = AppSessionLocal()
+        try:
+            db.query(PaymentOrder).filter(PaymentOrder.id == ord_id).delete()
+            db.commit()
+        finally:
+            db.close()

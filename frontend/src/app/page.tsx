@@ -274,6 +274,7 @@ export default function Home() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [copiedShare, setCopiedShare] = useState(false);
   const [copiedChoice, setCopiedChoice] = useState<string | null>(null);
+  const [heroScope, setHeroScope] = useState<"india" | "mh">("india");
 
   useEffect(() => {
     axios
@@ -715,77 +716,171 @@ export default function Home() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-6">
-                <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3.5 mb-4">
-                  <div className="text-sm font-bold text-[#172554]">
-                    Top 2026 Cutoffs (GOPENS)
+              <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-[0_12px_36px_-12px_rgba(23,37,84,0.08)] p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5 mb-4">
+                  <div className="inline-flex bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] text-[11px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setHeroScope("india")}
+                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                        heroScope === "india"
+                          ? "bg-[#172554] text-white"
+                          : "text-[#64748B] hover:text-[#172554]"
+                      }`}
+                    >
+                      All-India (JoSAA)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setHeroScope("mh")}
+                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                        heroScope === "mh"
+                          ? "bg-[#172554] text-white"
+                          : "text-[#64748B] hover:text-[#172554]"
+                      }`}
+                    >
+                      Maharashtra CAP
+                    </button>
                   </div>
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                    Verified
+                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                    Official Data
                   </span>
                 </div>
 
-                <div className="space-y-2.5">
-                  {[
-                    {
-                      name: "VJTI Mumbai",
-                      code: "3012",
-                      branch: "Computer Engineering",
-                      cutoff: "99.99%",
-                      rank: "#71",
-                    },
-                    {
-                      name: "COEP Tech University, Pune",
-                      code: "6006",
-                      branch: "Computer Science & Engg",
-                      cutoff: "99.98%",
-                      rank: "#150",
-                    },
-                    {
-                      name: "SPIT Andheri, Mumbai",
-                      code: "3215",
-                      branch: "Computer Science & Engg",
-                      cutoff: "99.88%",
-                      rank: "#537",
-                    },
-                    {
-                      name: "PICT Pune",
-                      code: "6271",
-                      branch: "Computer Engineering",
-                      cutoff: "99.79%",
-                      rank: "#929",
-                    },
-                  ].map((item, i) => (
-                    <Link
-                      key={i}
-                      href={`/college/${item.code}`}
-                      className="p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#4F46E5]/40 hover:bg-white transition-all flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="font-semibold text-[#172554] text-sm truncate">
-                          {item.name}
-                        </div>
-                        <div className="text-xs text-[#64748B] truncate">
-                          {item.branch}
-                        </div>
-                      </div>
-                      <div className="text-right font-mono text-xs shrink-0">
-                        <div className="font-bold text-[#172554]">{item.cutoff}</div>
-                        <div className="text-[#4F46E5] font-semibold">{item.rank}</div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+                {heroScope === "india" ? (
+                  <>
+                    <div className="space-y-2.5">
+                      {[
+                        {
+                          name: "IIT Bombay",
+                          meta: "Computer Science (B.Tech) • NIRF #3",
+                          cutoff: "JEE Adv",
+                          rank: "AIR #68",
+                        },
+                        {
+                          name: "IIT Madras",
+                          meta: "Computer Science (B.Tech) • NIRF #1",
+                          cutoff: "JEE Adv",
+                          rank: "AIR #159",
+                        },
+                        {
+                          name: "NIT Tiruchirappalli",
+                          meta: "Computer Science (OS) • NIRF #9",
+                          cutoff: "JEE Main",
+                          rank: "CRL #1,224",
+                        },
+                        {
+                          name: "VNIT Nagpur",
+                          meta: "Computer Science (HS / OS) • Maharashtra",
+                          cutoff: "JEE Main",
+                          rank: "CRL #5,980",
+                        },
+                      ].map((item, i) => (
+                        <Link
+                          key={i}
+                          href="/all-india"
+                          className="p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#4F46E5]/40 hover:bg-white transition-all flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-[#172554] text-sm truncate">
+                              {item.name}
+                            </div>
+                            <div className="text-xs text-[#64748B] truncate">
+                              {item.meta}
+                            </div>
+                          </div>
+                          <div className="text-right font-mono text-xs shrink-0">
+                            <div className="font-bold text-[#172554]">
+                              {item.rank}
+                            </div>
+                            <div className="text-[#4F46E5] font-semibold text-[11px]">
+                              {item.cutoff}
+                            </div>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
 
-                <div className="mt-4 pt-3.5 border-t border-[#E2E8F0] flex justify-between items-center text-xs text-[#64748B]">
-                  <span>DTE Maharashtra Cutoffs</span>
-                  <button
-                    onClick={() => setStep(2)}
-                    className="text-[#4F46E5] font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
-                  >
-                    Check your score <ChevronRight size={14} />
-                  </button>
-                </div>
+                    <div className="mt-4 pt-3.5 border-t border-[#E2E8F0] flex justify-between items-center text-xs text-[#64748B]">
+                      <span>JoSAA &amp; MoE NIRF 2025</span>
+                      <Link
+                        href="/all-india"
+                        className="text-[#4F46E5] font-semibold hover:underline inline-flex items-center gap-0.5"
+                      >
+                        Predict All-India <ChevronRight size={14} />
+                      </Link>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-2.5">
+                      {[
+                        {
+                          name: "VJTI Mumbai",
+                          code: "3012",
+                          branch: "Computer Engineering",
+                          cutoff: "99.99%",
+                          rank: "#71",
+                        },
+                        {
+                          name: "COEP Tech University, Pune",
+                          code: "6006",
+                          branch: "Computer Science & Engg",
+                          cutoff: "99.98%",
+                          rank: "#150",
+                        },
+                        {
+                          name: "SPIT Andheri, Mumbai",
+                          code: "3215",
+                          branch: "Computer Science & Engg",
+                          cutoff: "99.88%",
+                          rank: "#537",
+                        },
+                        {
+                          name: "PICT Pune",
+                          code: "6271",
+                          branch: "Computer Engineering",
+                          cutoff: "99.79%",
+                          rank: "#929",
+                        },
+                      ].map((item, i) => (
+                        <Link
+                          key={i}
+                          href={`/college/${item.code}`}
+                          className="p-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#4F46E5]/40 hover:bg-white transition-all flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-[#172554] text-sm truncate">
+                              {item.name}
+                            </div>
+                            <div className="text-xs text-[#64748B] truncate">
+                              {item.branch}
+                            </div>
+                          </div>
+                          <div className="text-right font-mono text-xs shrink-0">
+                            <div className="font-bold text-[#172554]">
+                              {item.cutoff}
+                            </div>
+                            <div className="text-[#4F46E5] font-semibold">
+                              {item.rank}
+                            </div>
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+
+                    <div className="mt-4 pt-3.5 border-t border-[#E2E8F0] flex justify-between items-center text-xs text-[#64748B]">
+                      <span>DTE Maharashtra Cutoffs</span>
+                      <button
+                        type="button"
+                        onClick={() => setStep(2)}
+                        className="text-[#4F46E5] font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                      >
+                        Check MHT-CET score <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>

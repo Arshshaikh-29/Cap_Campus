@@ -290,6 +290,8 @@ def _get_india_conn() -> sqlite3.Connection:
         )
     conn = sqlite3.connect(f"file:{INDIA_DB_PATH}?mode=ro", uri=True, check_same_thread=False)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA query_only = ON")
+    conn.execute("PRAGMA trusted_schema = OFF")
     return conn
 
 
@@ -435,6 +437,16 @@ def get_all_india_filters():
         }
         total_rows = cur.execute("SELECT COUNT(*) FROM josaa_cutoffs").fetchone()[0]
         nirf_cnt = cur.execute("SELECT COUNT(*) FROM nirf_rankings").fetchone()[0]
+        institutes = [
+            dict(r)
+            for r in cur.execute(
+                """
+                SELECT code, name, institute_type, exam_type, city, state, nirf_rank
+                FROM josaa_institutes
+                ORDER BY COALESCE(nirf_rank, 999), name
+                """
+            ).fetchall()
+        ]
     finally:
         conn.close()
 
@@ -442,6 +454,7 @@ def get_all_india_filters():
         "states": states,
         "institute_types": ["IIT", "NIT", "IIIT", "GFTI"],
         "institute_counts": inst_counts,
+        "institutes": institutes,
         "branches": branches,
         "categories": categories,
         "years": [2025, 2024, 2023],
@@ -1032,4 +1045,512 @@ def get_all_india_map_pins(
             "nirf_ranked_count": sum(1 for x in filtered if x.get("nirf_rank") is not None),
         },
         "colleges": filtered,
+    }
+
+
+# =====================================================================
+# ADVANCED ALL-INDIA TOOLS: DROP RADAR, SIDE-BY-SIDE COMPARE & AUDITOR
+# =====================================================================
+
+@router.post("/round-drops")
+def all_india_round_drop_radar(
+    req: AllIndiaPredictRequest,
+    x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    app_db: Session = Depends(get_app_db),
+):
+    """
+    All-India JoSAA Round 1 -> Round 6 Betterment & CSAB Special-Round Watchlist Radar.
+    Identifies IITs, NITs, IIITs & GFTIs that closed ABOVE the student's rank in Round 1
+    but relaxed INTO reach by Round 6, plus prime CSAB Special-Round targets.
+    """
+    exam = (req.exam or "JEE_MAIN").upper().strip()
+    if exam not in ("JEE_MAIN", "JEE_ADVANCED"):
+        raise HTTPException(status_code=400, detail="exam must be JEE_MAIN or JEE_ADVANCED")
+
+    cat = (req.category or "OPEN").upper().strip()
+    is_female = "female" in (req.gender or "").lower()
+    home_state = (sanitize_text(req.home_state, max_len=60) or "Maharashtra").strip()
+
+    mode = (req.input_mode or "percentile").lower().strip()
+    if exam == "JEE_ADVANCED":
+        if req.rank is None:
+            raise HTTPException(status_code=400, detail="Provide JEE Advanced Rank")
+        effective_rank = int(req.rank)
+        est_crl = effective_rank if cat.startswith("OPEN") else None
+    elif mode == "percentile":
+        if req.percentile is None:
+            raise HTTPException(status_code=400, detail="Provide JEE Main percentile")
+        est_crl = jee_percentile_to_crl(float(req.percentile))
+        effective_rank = estimate_josaa_category_rank_from_crl(est_crl, cat)
+    elif mode == "crl_rank":
+        if req.rank is None:
+            raise HTTPException(status_code=400, detail="Provide JEE Main CRL rank")
+        est_crl = int(req.rank)
+        effective_rank = estimate_josaa_category_rank_from_crl(est_crl, cat)
+    else:
+        if req.rank is None:
+            raise HTTPException(status_code=400, detail="Provide JoSAA rank")
+        effective_rank = int(req.rank)
+        est_crl = effective_rank if cat.startswith("OPEN") else None
+
+    allowed_genders = ["Gender-Neutral", "Female-Only"] if is_female else ["Gender-Neutral"]
+    allowed_types = (
+        ["IIT"]
+        if exam == "JEE_ADVANCED"
+        else [
+            t.upper()
+            for t in (req.institute_types or ["NIT", "IIIT", "GFTI"])
+            if t.upper() in ("NIT", "IIIT", "GFTI")
+        ]
+    )
+    if not allowed_types:
+        allowed_types = ["IIT"] if exam == "JEE_ADVANCED" else ["NIT", "IIIT", "GFTI"]
+
+    branch_filter = {b.strip().lower() for b in (req.branches or []) if b and b.strip()}
+    placeholders_t = ",".join("?" for _ in allowed_types)
+    placeholders_g = ",".join("?" for _ in allowed_genders)
+
+    conn = _get_india_conn()
+    try:
+        rows = conn.execute(
+            f"""
+            SELECT
+                i.code AS inst_code,
+                i.name AS inst_name,
+                i.institute_type,
+                i.city,
+                i.state,
+                i.nirf_rank,
+                i.nirf_pdf_url,
+                c.branch_name,
+                c.degree_label,
+                c.quota,
+                c.gender,
+                c.closing_rank,
+                c.year,
+                c.round_number
+            FROM josaa_cutoffs c
+            JOIN josaa_institutes i ON i.id = c.institute_id
+            WHERE i.exam_type = ?
+              AND i.institute_type IN ({placeholders_t})
+              AND c.category = ?
+              AND c.gender IN ({placeholders_g})
+              AND c.year IN (2025, 2024)
+            """,
+            [exam, *allowed_types, cat, *allowed_genders],
+        ).fetchall()
+    finally:
+        conn.close()
+
+    by_course: Dict[tuple, Dict[tuple, int]] = {}
+    meta_map: Dict[tuple, dict] = {}
+    for r in rows:
+        if branch_filter and not any(bf in r["branch_name"].lower() for bf in branch_filter):
+            continue
+        q = r["quota"]
+        same_st = r["state"].lower() == home_state.lower()
+        if q in ("HS", "GO") and not same_st:
+            continue
+        if q == "OS" and same_st:
+            continue
+        if q in ("JK", "LA"):
+            continue
+        ckey = (r["inst_code"], r["branch_name"], r["degree_label"], q, r["gender"])
+        by_course.setdefault(ckey, {})[(r["year"], r["round_number"])] = r["closing_rank"]
+        if ckey not in meta_map:
+            meta_map[ckey] = {
+                "institute_code": r["inst_code"],
+                "institute_name": r["inst_name"],
+                "institute_type": r["institute_type"],
+                "city": r["city"],
+                "state": r["state"],
+                "nirf_rank": r["nirf_rank"],
+                "nirf_pdf_url": r["nirf_pdf_url"],
+                "branch": r["branch_name"],
+                "degree": r["degree_label"],
+                "quota": q,
+                "gender": r["gender"],
+            }
+
+    round6_unlocks = []
+    csab_watchlist = []
+    for ckey, ymap in by_course.items():
+        yr = 2025 if any(y == 2025 for (y, _) in ymap) else 2024
+        rnds = sorted(rn for (y, rn) in ymap if y == yr)
+        if len(rnds) < 2:
+            continue
+        r1_rnk = ymap[(yr, rnds[0])]
+        final_rn = rnds[-1]
+        r6_rnk = ymap[(yr, final_rn)]
+        relaxation = r6_rnk - r1_rnk
+        m = meta_map[ckey]
+
+        item = {
+            **m,
+            "year": yr,
+            "final_round": final_rn,
+            "r1_closing_rank": r1_rnk,
+            "final_closing_rank": r6_rnk,
+            "rank_relaxation": max(0, relaxation),
+            "student_rank": effective_rank,
+            "margin_after_final": r6_rnk - effective_rank,
+        }
+
+        # 1. Missed Round 1, unlocked by Final Round (Float/Slide gem!)
+        if r1_rnk < effective_rank <= int(r6_rnk * 1.03) and relaxation > 0:
+            round6_unlocks.append(
+                {
+                    **item,
+                    "verdict": f"Missed R1 (#{r1_rnk:,}) -> Unlocked in R{final_rn} (#{r6_rnk:,}) — Choose FLOAT!",
+                }
+            )
+        # 2. CSAB Special Round Watchlist (just 3% to 28% outside Round 6 closing, NIT/IIIT/GFTI only)
+        elif exam == "JEE_MAIN" and r6_rnk < effective_rank <= int(r6_rnk * 1.28):
+            csab_watchlist.append(
+                {
+                    **item,
+                    "verdict": f"Closed #{r6_rnk:,} in JoSAA R{final_rn} — High-Value CSAB Special Round Target",
+                }
+            )
+
+    round6_unlocks.sort(key=lambda x: x["final_closing_rank"])
+    csab_watchlist.sort(key=lambda x: (effective_rank - x["final_closing_rank"], x["final_closing_rank"]))
+
+    tier = _resolve_tier(x_entitlement_token, app_db)
+    is_pro = tier in ("pro", "vip")
+    FREE_U = 5
+    FREE_C = 4
+
+    return {
+        "tier": tier,
+        "is_pro": is_pro,
+        "student": {
+            "exam": exam,
+            "category": cat,
+            "effective_rank": effective_rank,
+            "estimated_crl_rank": est_crl,
+            "home_state": home_state,
+        },
+        "summary": {
+            "total_round6_unlocks": len(round6_unlocks),
+            "total_csab_watchlist": len(csab_watchlist),
+            "max_rank_relaxation": max((x["rank_relaxation"] for x in round6_unlocks), default=0),
+            "locked_unlocks_count": 0 if is_pro else max(0, len(round6_unlocks) - FREE_U),
+            "locked_csab_count": 0 if is_pro else max(0, len(csab_watchlist) - FREE_C),
+        },
+        "round6_unlocks": round6_unlocks[:80] if is_pro else round6_unlocks[:FREE_U],
+        "csab_watchlist": csab_watchlist[:60] if is_pro else csab_watchlist[:FREE_C],
+    }
+
+
+class AllIndiaCompareRequest(BaseModel):
+    institute_codes: List[str] = Field(..., min_length=1, max_length=4)
+    category: str = Field(default="OPEN", max_length=24)
+    gender: str = Field(default="Gender-Neutral", max_length=24)
+    income_bracket: str = Field(default="1l_to_5l", max_length=20)
+    year: int = Field(default=2025, ge=2023, le=2026)
+
+
+@router.post("/compare")
+def compare_all_india_institutes(req: AllIndiaCompareRequest):
+    """
+    Side-by-side comparison of up to 4 IITs, NITs, IIITs, or GFTIs across
+    MoE NIRF 2025 Rank/Score, statutory tuition remission, and branch closing ranks.
+    """
+    codes = [sanitize_text(c, max_len=20) or "" for c in req.institute_codes]
+    codes = [c.upper().strip() for c in codes if c.strip()][:4]
+    if not codes:
+        return {"institutes": [], "branches": [], "matrix": {}}
+
+    cat = (req.category or "OPEN").upper().strip()
+    gen = "Female-Only" if "female" in (req.gender or "").lower() else "Gender-Neutral"
+    placeholders = ",".join("?" for _ in codes)
+
+    conn = _get_india_conn()
+    try:
+        inst_rows = conn.execute(
+            f"""
+            SELECT code, name, institute_type, exam_type, city, state, nirf_rank, nirf_score, nirf_pdf_url
+            FROM josaa_institutes
+            WHERE code IN ({placeholders})
+            """,
+            codes,
+        ).fetchall()
+
+        cutoff_rows = conn.execute(
+            f"""
+            SELECT
+                i.code AS inst_code,
+                c.branch_name,
+                c.degree_label,
+                c.quota,
+                c.opening_rank,
+                c.closing_rank,
+                c.year,
+                c.round_number
+            FROM josaa_cutoffs c
+            JOIN josaa_institutes i ON i.id = c.institute_id
+            WHERE i.code IN ({placeholders})
+              AND c.category = ?
+              AND c.gender = ?
+              AND c.year = ?
+            ORDER BY c.round_number DESC
+            """,
+            [*codes, cat, gen, req.year],
+        ).fetchall()
+    finally:
+        conn.close()
+
+    inst_by_code = {r["code"]: dict(r) for r in inst_rows}
+    ordered_insts = []
+    for c in codes:
+        if c in inst_by_code:
+            info = inst_by_code[c]
+            waiver = compute_central_tuition_waiver(
+                info["institute_type"], cat, req.income_bracket
+            )
+            ordered_insts.append({**info, **waiver})
+
+    # Pick final round AI / OS seat per (inst_code, branch_name) for clean apples-to-apples comparison
+    matrix: Dict[str, Dict[str, dict]] = {}
+    for r in cutoff_rows:
+        q = r["quota"]
+        if q not in ("AI", "OS", "HS"):
+            continue
+        br = r["branch_name"]
+        ic = r["inst_code"]
+        cell = matrix.setdefault(br, {}).get(ic)
+        # Prefer AI or OS over HS for national side-by-side benchmark, and highest round_number
+        q_prio = 0 if q in ("AI", "OS") else 1
+        cand_score = (q_prio, -int(r["round_number"]), int(r["closing_rank"]))
+        if cell is None or cand_score < cell["_score"]:
+            matrix[br][ic] = {
+                "_score": cand_score,
+                "opening_rank": r["opening_rank"],
+                "closing_rank": r["closing_rank"],
+                "quota": q,
+                "degree": r["degree_label"],
+                "round": r["round_number"],
+                "year": r["year"],
+            }
+
+    clean_matrix = {
+        br: {ic: {k: v for k, v in cell.items() if k != "_score"} for ic, cell in cols.items()}
+        for br, cols in sorted(matrix.items())
+    }
+
+    return {
+        "category": cat,
+        "gender": gen,
+        "year": req.year,
+        "institutes": ordered_insts,
+        "branches": sorted(clean_matrix.keys()),
+        "matrix": clean_matrix,
+    }
+
+
+class JosaaAuditItem(BaseModel):
+    institute_code: str = Field(..., min_length=2, max_length=20)
+    branch: str = Field(..., min_length=2, max_length=160)
+    degree: Optional[str] = Field(default=None, max_length=80)
+    quota: Optional[str] = Field(default=None, max_length=10)
+
+
+class JosaaChoiceAuditRequest(AllIndiaPredictRequest):
+    choices: List[JosaaAuditItem] = Field(..., min_length=1, max_length=80)
+
+
+@router.post("/audit-choices")
+def audit_josaa_choices(
+    req: JosaaChoiceAuditRequest,
+    x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    app_db: Session = Depends(get_app_db),
+):
+    """
+    Audits a student's JoSAA / CSAB preference list for fatal ordering blunders
+    (easier-closing seat placed above higher-demand seat, blocking Float/Slide upgrades),
+    5-year Dual Degree traps, and insufficient Safe backup seats.
+    """
+    conn = _get_india_conn()
+    try:
+        core = _run_josaa_prediction(req, conn)
+        codes = list({(sanitize_text(c.institute_code, max_len=20) or "").upper() for c in req.choices})
+        placeholders = ",".join("?" for _ in codes) if codes else "''"
+        cat = core["student"]["category"]
+        is_fem = "Female" in core["student"]["gender"]
+        gen_list = ["Gender-Neutral", "Female-Only"] if is_fem else ["Gender-Neutral"]
+        ph_g = ",".join("?" for _ in gen_list)
+
+        raw_rows = (
+            conn.execute(
+                f"""
+                SELECT
+                    i.code AS inst_code,
+                    i.name AS inst_name,
+                    i.institute_type,
+                    i.city,
+                    i.state,
+                    i.nirf_rank,
+                    i.nirf_pdf_url,
+                    c.branch_name,
+                    c.degree_label,
+                    c.quota,
+                    c.gender,
+                    c.opening_rank,
+                    c.closing_rank,
+                    c.year,
+                    c.round_number
+                FROM josaa_cutoffs c
+                JOIN josaa_institutes i ON i.id = c.institute_id
+                WHERE i.code IN ({placeholders})
+                  AND c.category = ?
+                  AND c.gender IN ({ph_g})
+                ORDER BY c.year DESC, c.round_number DESC
+                """,
+                [*codes, cat, *gen_list],
+            ).fetchall()
+            if codes
+            else []
+        )
+    finally:
+        conn.close()
+
+    eff_rank = core["student"]["effective_comparison_rank"]
+    home_st = core["student"]["home_state"].lower()
+
+    best_lookup: Dict[tuple, dict] = {}
+    for r in raw_rows:
+        q = r["quota"]
+        same_st = r["state"].lower() == home_st
+        if q in ("HS", "GO") and not same_st:
+            continue
+        if q == "OS" and same_st:
+            continue
+        k = (r["inst_code"], r["branch_name"].lower())
+        if k not in best_lookup or r["closing_rank"] > best_lookup[k]["closing_rank"]:
+            best_lookup[k] = dict(r)
+
+    evaluated = []
+    issues = []
+    seen = set()
+
+    for idx, ch in enumerate(req.choices, start=1):
+        ic = (sanitize_text(ch.institute_code, max_len=20) or "").upper().strip()
+        br = (sanitize_text(ch.branch, max_len=160) or "").strip()
+        dup_k = (ic, br.lower(), (ch.degree or "").lower())
+        if dup_k in seen:
+            issues.append(
+                {
+                    "type": "duplicate_choice",
+                    "severity": "warning",
+                    "preference_no": idx,
+                    "title": f"Duplicate JoSAA Choice at #{idx}",
+                    "detail": f"{ic} — {br} is listed more than once.",
+                }
+            )
+            continue
+        seen.add(dup_k)
+
+        hit = best_lookup.get((ic, br.lower()))
+        if not hit:
+            continue
+        cr = int(hit["closing_rank"])
+        ratio = eff_rank / max(1.0, float(cr))
+        band = "Safe" if ratio <= 0.88 else ("Target" if ratio <= 1.05 else "Dream")
+        waiver = compute_central_tuition_waiver(
+            hit["institute_type"], cat, req.income_bracket
+        )
+        evaluated.append(
+            {
+                "submitted_pref": idx,
+                "preference_no": idx,
+                "institute_code": ic,
+                "institute_name": hit["inst_name"],
+                "institute_type": hit["institute_type"],
+                "city": hit["city"],
+                "state": hit["state"],
+                "nirf_rank": hit["nirf_rank"],
+                "nirf_pdf_url": hit["nirf_pdf_url"],
+                "branch": hit["branch_name"],
+                "degree": hit["degree_label"],
+                "quota": hit["quota"],
+                "category": cat,
+                "gender": hit["gender"],
+                "opening_rank": hit["opening_rank"],
+                "closing_rank": cr,
+                "year": hit["year"],
+                "round": hit["round_number"],
+                "margin_ranks": cr - eff_rank,
+                "band": band,
+                **waiver,
+            }
+        )
+
+    blunders = 0
+    for i in range(len(evaluated)):
+        cur = evaluated[i]
+        higher_prestige_below = [
+            later
+            for later in evaluated[i + 1 :]
+            if cur["closing_rank"] > later["closing_rank"] * 1.12
+            and (cur["closing_rank"] - later["closing_rank"]) >= 250
+        ]
+        if higher_prestige_below:
+            best_blocked = min(higher_prestige_below, key=lambda x: x["closing_rank"])
+            blunders += 1
+            issues.append(
+                {
+                    "type": "ordering_blunder",
+                    "severity": "critical",
+                    "preference_no": cur["submitted_pref"],
+                    "title": (
+                        f"Choice #{cur['submitted_pref']} (Closes #{cur['closing_rank']:,}) "
+                        f"blocks higher-prestige Choice #{best_blocked['submitted_pref']} (Closes #{best_blocked['closing_rank']:,})"
+                    ),
+                    "detail": (
+                        f"{cur['institute_name']} ({cur['branch']}) closes lower than "
+                        f"{best_blocked['institute_name']} ({best_blocked['branch']}) below it. "
+                        f"In JoSAA, allotment at #{cur['submitted_pref']} permanently cancels Float/Slide to #{best_blocked['submitted_pref']}!"
+                    ),
+                }
+            )
+
+    safe_cnt = sum(1 for e in evaluated if e["band"] == "Safe")
+    if safe_cnt < 3:
+        issues.insert(
+            0,
+            {
+                "type": "insufficient_safe_backups",
+                "severity": "critical",
+                "preference_no": None,
+                "title": f"High Non-Allotment Risk: Only {safe_cnt} Safe Backup(s)",
+                "detail": "Add at least 3–5 Safe NIT/IIIT/GFTI choices at the bottom of your JoSAA sheet to guarantee Round 1–6 seat security.",
+            },
+        )
+
+    optimized = [
+        {**row, "preference_no": i}
+        for i, row in enumerate(sorted(evaluated, key=lambda x: x["closing_rank"]), start=1)
+    ]
+
+    safety_score = max(20, min(100, 100 - blunders * 18 - (25 if safe_cnt < 3 else 0)))
+    risk_level = "Critical" if safety_score < 55 else ("High" if safety_score < 78 else "Optimal")
+
+    tier = _resolve_tier(x_entitlement_token, app_db)
+    is_pro = tier in ("pro", "vip")
+
+    return {
+        "tier": tier,
+        "is_pro": is_pro,
+        "safety_score": safety_score,
+        "risk_level": risk_level,
+        "summary": {
+            "submitted_count": len(evaluated),
+            "total_issues": len(issues),
+            "ordering_blunders": blunders,
+            "safe_backups": safe_cnt,
+            "locked_issues_count": 0 if is_pro else max(0, len(issues) - 1),
+        },
+        "issues": issues if is_pro else issues[:1],
+        "optimized_choices": optimized if is_pro else [],
     }

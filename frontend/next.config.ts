@@ -10,13 +10,16 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin-allow-popups" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  { key: "X-Permitted-Cross-Domain-Policies", value: "none" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
   {
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(self), interest-cohort=()",
+    value: "camera=(), microphone=(), geolocation=(self), payment=(self), usb=(), interest-cohort=()",
   },
   {
     key: "Strict-Transport-Security",
-    value: "max-age=31536000; includeSubDomains",
+    value: "max-age=31536000; includeSubDomains; preload",
   },
   {
     key: "Content-Security-Policy",
@@ -26,7 +29,7 @@ const securityHeaders = [
         ? "script-src 'self' 'unsafe-inline' https://accounts.google.com https://checkout.razorpay.com"
         : "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://accounts.google.com https://checkout.razorpay.com",
       "style-src 'self' 'unsafe-inline' https://accounts.google.com",
-      "img-src 'self' data: blob: https:",
+      "img-src 'self' data: blob: https://*.googleusercontent.com https://tile.openstreetmap.org https://server.arcgisonline.com https://www.nirfindia.org",
       "font-src 'self' data: https://fonts.gstatic.com",
       "frame-src 'self' https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com",
       `connect-src 'self' https://cap-campus.onrender.com https://accounts.google.com https://oauth2.googleapis.com https://api.razorpay.com https://lumberjack.razorpay.com ${apiOrigin}${
@@ -47,6 +50,26 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
+      {
+        source: "/admin/:path*",
+        headers: [
+          ...securityHeaders,
+          {
+            key: "Cache-Control",
+            value: "no-store, no-cache, must-revalidate, private, max-age=0",
+          },
+        ],
+      },
+      {
+        source: "/login/:path*",
+        headers: [
+          ...securityHeaders,
+          {
+            key: "Cache-Control",
+            value: "no-store, no-cache, must-revalidate, private, max-age=0",
+          },
+        ],
+      },
       {
         source: "/(.*)",
         headers: securityHeaders,

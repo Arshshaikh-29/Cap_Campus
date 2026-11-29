@@ -1263,16 +1263,14 @@ export default function NavigationShell({
             {modalType === "disclaimer" && (
               <div className="space-y-3 text-sm text-[#64748B] leading-relaxed">
                 <p className="font-semibold text-[#172554]">
-                  Important Notice Regarding MHT-CET CAP Counselling:
+                  Important Notice Regarding Engineering Admissions:
                 </p>
                 <p>
-                  1. CAP Compass is an independent analytics platform and is{" "}
-                  <strong>not affiliated with</strong> the State Common Entrance
-                  Test Cell, Maharashtra or DTE.
+                  1. CAP Compass is an independent analytics platform using official public archives from JoSAA, CSAB, MoE NIRF, and State CET Cell, and is{" "}
+                  <strong>not affiliated with</strong> any government authority.
                 </p>
                 <p>
-                  2. Admission bands reflect historical cutoff margins, not
-                  guaranteed allotment probabilities.
+                  2. Admission bands reflect historical cutoff margins (2023–2026), not guaranteed allotment probabilities.
                 </p>
               </div>
             )}
@@ -1287,16 +1285,14 @@ export default function NavigationShell({
       >
         <div className="grid grid-cols-5 h-16 px-1">
           {[
-            { href: "/", label: "Predict", icon: Compass, active: pathname === "/" },
-            { href: "/map", label: "Map", icon: MapPin, active: pathname.startsWith("/map") },
             {
-              href: "/explorer",
-              label: "Colleges",
-              icon: Building2,
-              active:
-                pathname.startsWith("/explorer") ||
-                pathname.startsWith("/college"),
+              href: "/all-india",
+              label: "All-India",
+              icon: Globe,
+              active: pathname.startsWith("/all-india"),
             },
+            { href: "/", label: "MHT-CET", icon: Compass, active: pathname === "/" },
+            { href: "/map", label: "Map", icon: MapPin, active: pathname.startsWith("/map") },
           ].map((tab) => {
             const Icon = tab.icon;
             return (

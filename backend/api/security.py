@@ -1,6 +1,7 @@
 import base64
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
@@ -40,10 +41,20 @@ def _load_dotenv_if_present() -> None:
 _load_dotenv_if_present()
 
 
+def _is_prod_env() -> bool:
+    return (
+        os.environ.get("CAP_ENV", "development").strip().lower() == "production"
+        or os.environ.get("RENDER", "").strip().lower() == "true"
+    )
+
+
 def _get_or_create_signing_secret() -> bytes:
     env_secret = os.environ.get("CAP_SIGNING_SECRET", "").strip()
     if len(env_secret) >= 32:
         return env_secret.encode("utf-8")
+    # In production, never write fallback secret files to container disk; use 256-bit ephemeral RAM secret
+    if _is_prod_env():
+        return secrets.token_bytes(32)
     key_file = ROOT / ".cap_secret.key"
     try:
         if key_file.exists():
@@ -219,29 +230,43 @@ def _b64url_decode(s: str) -> bytes:
     return base64.urlsafe_b64decode(s + pad)
 
 
+def _derive_scope_key(scope: str) -> bytes:
+    """HKDF-style domain-separated 256-bit HMAC subkey per token scope (admin | user | entitlement)."""
+    return hmac.new(
+        SIGNING_SECRET,
+        f"cap-compass-v1-scope:{scope}".encode("utf-8"),
+        hashlib.sha256,
+    ).digest()
+
+
 def sign_token(payload: dict, ttl_seconds: int) -> str:
+    scope = str(payload.get("scope") or "").strip()
+    if not scope:
+        raise ValueError("Token payload requires an explicit scope")
     now = int(time.time())
     body = {
         **payload,
-        "jti": payload.get("jti") or secrets.token_hex(12),
+        "jti": payload.get("jti") or secrets.token_hex(16),
         "exp": now + ttl_seconds,
         "iat": now,
     }
     raw = json.dumps(body, separators=(",", ":"), sort_keys=True).encode("utf-8")
     b64_payload = _b64url_encode(raw)
-    sig = hmac.new(SIGNING_SECRET, b64_payload.encode("ascii"), hashlib.sha256).digest()
+    subkey = _derive_scope_key(scope)
+    sig = hmac.new(subkey, b64_payload.encode("ascii"), hashlib.sha256).digest()
     return f"v1.{b64_payload}.{_b64url_encode(sig)}"
 
 
 def verify_signed_token(token: str, expected_scope: str) -> Optional[dict]:
-    if not token or not isinstance(token, str):
+    if not token or not isinstance(token, str) or len(token) > 1024:
         return None
     parts = token.strip().split(".")
     if len(parts) != 3 or parts[0] != "v1":
         return None
     _, b64_payload, b64_sig = parts
+    subkey = _derive_scope_key(expected_scope)
     expected_sig = hmac.new(
-        SIGNING_SECRET, b64_payload.encode("ascii"), hashlib.sha256
+        subkey, b64_payload.encode("ascii"), hashlib.sha256
     ).digest()
     try:
         given_sig = _b64url_decode(b64_sig)
@@ -253,7 +278,7 @@ def verify_signed_token(token: str, expected_scope: str) -> Optional[dict]:
         payload = json.loads(_b64url_decode(b64_payload).decode("utf-8"))
     except Exception:
         return None
-    if payload.get("scope") != expected_scope:
+    if not isinstance(payload, dict) or payload.get("scope") != expected_scope:
         return None
     now = int(time.time())
     if int(payload.get("exp", 0)) < now:
@@ -380,10 +405,21 @@ def mask_utr(utr: Optional[str]) -> str:
 
 
 def get_client_ip(request: Request) -> str:
+    """
+    Extract verified client IP. When behind a trusted reverse proxy (e.g. Render),
+    read the rightmost valid IP in X-Forwarded-For so attackers cannot spoof leftmost
+    headers to evade rate limits or brute-force lockouts.
+    """
     if TRUST_PROXY:
         xff = request.headers.get("x-forwarded-for", "")
         if xff:
-            return xff.split(",")[0].strip()[:64]
+            for hop in reversed(xff.split(",")):
+                cand = hop.strip()
+                try:
+                    ipaddress.ip_address(cand)
+                    return cand[:64]
+                except ValueError:
+                    continue
     if request.client and request.client.host:
         return str(request.client.host)[:64]
     return "unknown"
@@ -503,8 +539,30 @@ def log_security_event(
 # -----------------------------------------------------------------------------
 # SLIDING-WINDOW RATE LIMITER + BODY SIZE GUARD + OWASP SECURITY HEADERS
 # -----------------------------------------------------------------------------
+_ALLOWED_ORIGIN_COMPILED = re.compile(ALLOWED_ORIGIN_REGEX)
+_SENSITIVE_MUTATION_PREFIXES = (
+    "/api/admin/",
+    "/api/auth/",
+    "/api/payments/submit",
+    "/api/payments/razorpay/create-order",
+    "/api/payments/razorpay/verify",
+    "/api/option-form/save",
+)
+
+
+def is_trusted_origin(origin: str) -> bool:
+    clean = (origin or "").strip().rstrip("/")
+    if not clean:
+        return True
+    if clean in ALLOWED_ORIGINS or clean in ("http://testserver", "https://testserver"):
+        return True
+    return bool(_ALLOWED_ORIGIN_COMPILED.match(clean))
+
+
 class SecurityMiddleware(BaseHTTPMiddleware):
-    MAX_BODY_BYTES = 65_536  # 64 KB hard ceiling against memory DoS
+    MAX_BODY_BYTES = 65_536  # 64 KB hard streaming ceiling (blocks chunked-encoding DoS)
+    MAX_TRACKED_BUCKETS = 10_000  # Bounded RAM against spoofed-IP botnet floods
+    ALLOWED_HTTP_METHODS = {"GET", "HEAD", "POST", "OPTIONS"}
 
     # (path_prefix, methods, max_requests, window_seconds)
     RATE_RULES = [
@@ -528,8 +586,11 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         ("/api/quota-optimizer", {"POST"}, 30, 60),
         ("/api/india/predict", {"POST"}, 35, 60),
         ("/api/india/choice-list", {"POST"}, 30, 60),
-        ("/api/admin/", {"GET", "POST", "PUT", "DELETE"}, 60, 60),
-        ("/api/", {"GET", "POST", "PUT", "DELETE"}, 180, 60),
+        ("/api/india/audit-choices", {"POST"}, 30, 60),
+        ("/api/india/round-drops", {"POST"}, 30, 60),
+        ("/api/india/compare", {"POST"}, 35, 60),
+        ("/api/admin/", {"GET", "POST"}, 60, 60),
+        ("/api/", {"GET", "POST"}, 180, 60),
     ]
 
     def __init__(self, app):
@@ -549,6 +610,17 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             if path.startswith(prefix) and method in methods:
                 key = (ip, prefix)
                 with self._lock:
+                    if key not in self._buckets and len(self._buckets) >= self.MAX_TRACKED_BUCKETS:
+                        # Evict stale buckets first; if still full, drop oldest key
+                        stale_keys = [
+                            k for k, dq in self._buckets.items() if not dq or (now - dq[-1]) > 900
+                        ]
+                        for sk in stale_keys[:2000]:
+                            self._buckets.pop(sk, None)
+                        if len(self._buckets) >= self.MAX_TRACKED_BUCKETS:
+                            oldest_key = next(iter(self._buckets))
+                            self._buckets.pop(oldest_key, None)
+
                     q = self._buckets[key]
                     cutoff = now - window
                     while q and q[0] < cutoff:
@@ -561,22 +633,26 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         return True, 999, 0
 
     @staticmethod
-    def _apply_security_headers(response, path: str) -> None:
+    def _apply_security_headers(response, path: str, is_authenticated_req: bool = False) -> None:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+        response.headers["X-Permitted-Cross-Domain-Policies"] = "none"
+        response.headers["X-DNS-Prefetch-Control"] = "off"
         response.headers["Permissions-Policy"] = (
             "camera=(), microphone=(), geolocation=(), payment=()"
         )
         response.headers["X-XSS-Protection"] = "0"
         response.headers["Strict-Transport-Security"] = (
-            "max-age=31536000; includeSubDomains"
+            "max-age=31536000; includeSubDomains; preload"
         )
         response.headers["Content-Security-Policy"] = (
-            "default-src 'none'; frame-ancestors 'none'"
+            "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
         )
         if (
-            path.startswith("/api/admin")
+            is_authenticated_req
+            or path.startswith("/api/admin")
             or path.startswith("/api/payments")
             or path.startswith("/api/auth")
             or path.startswith("/api/option-form/save")
@@ -586,10 +662,48 @@ class SecurityMiddleware(BaseHTTPMiddleware):
 
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
+        raw_query = request.url.query or ""
         method = request.method.upper()
+        has_auth_hdr = bool(
+            request.headers.get("authorization")
+            or request.headers.get("x-entitlement-token")
+            or request.headers.get("x-admin-pin")
+        )
 
-        # 1. Request Payload Size Guard (anti-DoS)
-        if method in ("POST", "PUT", "PATCH"):
+        # 0. Block Null-Byte / Path-Traversal & Disallowed HTTP Verbs immediately
+        if (
+            "\x00" in path
+            or "%00" in path.lower()
+            or "%00" in raw_query.lower()
+            or ".." in path
+            or "\\" in path
+        ):
+            resp = JSONResponse(status_code=400, content={"detail": "Malformed request URI."})
+            self._apply_security_headers(resp, path, has_auth_hdr)
+            return resp
+
+        if method not in self.ALLOWED_HTTP_METHODS:
+            resp = JSONResponse(
+                status_code=405,
+                content={"detail": f"HTTP method {method} is not permitted."},
+                headers={"Allow": "GET, HEAD, POST, OPTIONS"},
+            )
+            self._apply_security_headers(resp, path, has_auth_hdr)
+            return resp
+
+        # 1. Cross-Origin State-Mutation Guard on Sensitive Endpoints
+        if method == "POST" and any(path.startswith(p) for p in _SENSITIVE_MUTATION_PREFIXES):
+            origin = request.headers.get("origin", "")
+            if origin and not is_trusted_origin(origin):
+                resp = JSONResponse(
+                    status_code=403,
+                    content={"detail": "Cross-origin state mutation blocked."},
+                )
+                self._apply_security_headers(resp, path, has_auth_hdr)
+                return resp
+
+        # 2. Streaming Request Payload Size Guard + JSON Content-Type Enforcement
+        if method == "POST":
             content_len = request.headers.get("content-length")
             if content_len:
                 try:
@@ -598,12 +712,41 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                             status_code=413,
                             content={"detail": "Request payload too large (max 64 KB)."},
                         )
-                        self._apply_security_headers(resp, path)
+                        self._apply_security_headers(resp, path, has_auth_hdr)
                         return resp
                 except ValueError:
-                    pass
+                    resp = JSONResponse(
+                        status_code=400,
+                        content={"detail": "Invalid Content-Length header."},
+                    )
+                    self._apply_security_headers(resp, path, has_auth_hdr)
+                    return resp
 
-        # 2. Per-IP Rate Limiting
+            # Stream chunks with hard 64 KB cutoff (stops Transfer-Encoding: chunked bypasses)
+            buf = bytearray()
+            async for chunk in request.stream():
+                buf.extend(chunk)
+                if len(buf) > self.MAX_BODY_BYTES:
+                    resp = JSONResponse(
+                        status_code=413,
+                        content={"detail": "Request payload too large (max 64 KB)."},
+                    )
+                    self._apply_security_headers(resp, path, has_auth_hdr)
+                    return resp
+            request._body = bytes(buf)
+
+            # Require application/json whenever a non-empty body is posted to /api/*
+            if len(buf) > 0 and path.startswith("/api/"):
+                ctype = (request.headers.get("content-type") or "").lower()
+                if "application/json" not in ctype:
+                    resp = JSONResponse(
+                        status_code=415,
+                        content={"detail": "Unsupported Media Type: application/json required."},
+                    )
+                    self._apply_security_headers(resp, path, has_auth_hdr)
+                    return resp
+
+        # 3. Per-IP Sliding-Window Rate Limiting
         ip = get_client_ip(request)
         if method != "OPTIONS":
             allowed, remaining, retry_after = self._check_rate_limit(ip, path, method)
@@ -615,14 +758,14 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                     },
                     headers={"Retry-After": str(retry_after)},
                 )
-                self._apply_security_headers(resp, path)
+                self._apply_security_headers(resp, path, has_auth_hdr)
                 return resp
         else:
             remaining = 999
 
-        # 3. Call downstream route
+        # 4. Call downstream route
         response = await call_next(request)
-        self._apply_security_headers(response, path)
+        self._apply_security_headers(response, path, has_auth_hdr)
         if remaining < 999:
             response.headers["X-RateLimit-Remaining"] = str(remaining)
         return response
