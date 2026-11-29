@@ -20,6 +20,7 @@ import {
   Compass,
   CreditCard,
   GitCompare,
+  Globe,
   Info,
   Layers,
   LayoutGrid,
@@ -118,8 +119,16 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Admission Tools",
     items: [
       {
+        href: "/all-india",
+        label: "All-India (JoSAA)",
+        desc: "IIT, NIT, IIIT & NIRF 100",
+        badge: "INDIA",
+        icon: Globe,
+        match: (p) => p.startsWith("/all-india"),
+      },
+      {
         href: "/",
-        label: "College Predictor",
+        label: "MHT-CET Predictor",
         desc: "2023–2026 rank & %ile match",
         icon: Compass,
         match: (p) => p === "/",
@@ -233,7 +242,8 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 ];
 
 function getBreadcrumbLabel(pathname: string): { section: string; page: string } {
-  if (!pathname || pathname === "/") return { section: "Admission Tools", page: "College Predictor" };
+  if (!pathname || pathname === "/") return { section: "Admission Tools", page: "MHT-CET Predictor" };
+  if (pathname.startsWith("/all-india")) return { section: "All-India Engineering", page: "JoSAA, CSAB, NIRF & 28 States" };
   if (pathname.startsWith("/option-form")) return { section: "Admission Tools", page: "Option Form & Auditor" };
   if (pathname.startsWith("/quota-optimizer")) return { section: "Admission Tools", page: "Multi-Quota & TFWS Unlocker" };
   if (pathname.startsWith("/betterment")) return { section: "Admission Tools", page: "Betterment Radar" };

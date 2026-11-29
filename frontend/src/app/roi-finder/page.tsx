@@ -266,6 +266,19 @@ export default function ROIBudgetFinderPage() {
           )}
         </div>
 
+        {/* All-India MoE IIT/NIT Fee Remission Cross-Link */}
+        <div className="bg-[#EEF2FF] border border-[#4F46E5]/20 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 print:hidden">
+          <div className="text-xs text-[#172554]">
+            <strong>Applying to IITs, NITs, or IIITs via JoSAA?</strong> Check official MoE statutory tuition waivers (100% off for SC/ST/PwD &amp; Income &lt; ₹1L; 66.7% off for ₹1L–₹5L).
+          </div>
+          <Link
+            href="/all-india"
+            className="px-3.5 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold shrink-0"
+          >
+            Open All-India Hub &rarr;
+          </Link>
+        </div>
+
         {/* Config Card */}
         <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 space-y-6 print:hidden">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">

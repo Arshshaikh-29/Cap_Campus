@@ -21,18 +21,18 @@ export const metadata: Metadata = {
 const HIGHLIGHTS = [
   {
     icon: Database,
-    title: "2023–2026 CAP Data",
-    body: "198,336 official CET Cell cutoff records across 400 colleges and Rounds 1–4.",
+    title: "All-India & State Cutoffs",
+    body: "67,442 official JoSAA (IIT/NIT/IIIT/GFTI) records + 198,336 Maharashtra CAP records + MoE NIRF 2025.",
   },
   {
     icon: BarChart3,
-    title: "Dual Rank + %ile Engine",
-    body: "Year-normalized rank scale with category-aware calibration.",
+    title: "Authentic Govt. Sources",
+    body: "Direct attribution to josaa.nic.in, csab.nic.in, nirfindia.org, cetcell.mahacet.org & 28 State Boards.",
   },
   {
     icon: ListOrdered,
-    title: "Complete CAP Toolkit",
-    body: "Predictor, Option Form, Betterment Radar, ROI Finder & Interactive Map.",
+    title: "Complete Counselling Suite",
+    body: "All-India JoSAA Hub, Option Form & Mistake Auditor, Quota/TFWS Unlocker, Betterment Radar & Map.",
   },
   {
     icon: ShieldCheck,

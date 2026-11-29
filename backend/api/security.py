@@ -526,6 +526,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         ("/api/roi-finder", {"POST"}, 30, 60),
         ("/api/option-form/audit", {"POST"}, 30, 60),
         ("/api/quota-optimizer", {"POST"}, 30, 60),
+        ("/api/india/predict", {"POST"}, 35, 60),
+        ("/api/india/choice-list", {"POST"}, 30, 60),
         ("/api/admin/", {"GET", "POST", "PUT", "DELETE"}, 60, 60),
         ("/api/", {"GET", "POST", "PUT", "DELETE"}, 180, 60),
     ]

@@ -24,9 +24,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "CAP Compass | MHT-CET Engineering Admission Intelligence Platform",
+  title: "CAP Compass | All-India JoSAA, NIRF & State Engineering Admission Platform",
   description:
-    "Explore 400 Maharashtra engineering colleges, analyze category-wise rank & percentile cutoffs across 2023–2026 CAP Rounds 1–4, and build your optimal DTE preference list. Designed & developed by Arsh Shaikh.",
+    "Predict IITs, NITs, IIITs, GFTIs, and 400+ State engineering colleges across India using official JoSAA/CSAB 2023–2025 cutoffs, MoE NIRF 2025 rankings, 28 State portals, and MHT-CET CAP data. Built by Arsh Shaikh.",
   authors: [{ name: "Arsh Shaikh" }],
   creator: "Arsh Shaikh",
   publisher: "Arsh Shaikh",
@@ -39,17 +39,19 @@ export const metadata: Metadata = {
     apple: [{ url: "/brand/app-icon-192.png", sizes: "192x192" }],
   },
   keywords: [
+    "JoSAA college predictor",
+    "JEE Main college predictor",
+    "IIT NIT IIIT cutoffs",
+    "NIRF 2025 engineering rankings",
     "MHT-CET college predictor",
-    "CAP cutoff",
-    "Maharashtra engineering admission",
-    "option form",
+    "All India engineering counselling",
     "CAP Compass",
     "Arsh Shaikh",
   ],
   openGraph: {
-    title: "CAP Compass — MHT-CET Admission Intelligence Platform",
+    title: "CAP Compass — All-India JoSAA, NIRF & State Admission Intelligence",
     description:
-      "Category-wise rank & percentile predictions, Smart Option Form, Betterment Radar, Interactive Map & What-If simulator.",
+      "Official JoSAA/CSAB (IIT, NIT, IIIT), MoE NIRF 2025 Top-100, 28 State Counselling Portals & MHT-CET CAP Predictor.",
     siteName: "CAP Compass",
     type: "website",
   },

@@ -111,7 +111,7 @@ export default function MaharashtraCollegeMap({
     const map = L.map(containerRef.current, {
       center: [19.15, 75.35],
       zoom: 7,
-      minZoom: 6,
+      minZoom: 4,
       maxZoom: 18,
       zoomControl: false,
     });

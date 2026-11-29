@@ -647,62 +647,68 @@ export default function Home() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
             <div className="lg:col-span-7 space-y-6">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF2FF] border border-[#4F46E5]/20 text-[#4F46E5] text-xs font-semibold">
-                MHT-CET 2023–2026 • Rounds 1–4
+                All-India JoSAA • MoE NIRF 2025 • MHT-CET 2023–2026
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight text-[#172554] leading-[1.08]">
-                Navigate CAP Admissions with{" "}
-                <span className="text-[#4F46E5]">Clarity.</span>
+                Engineering Admissions Across{" "}
+                <span className="text-[#4F46E5]">India, Clarified.</span>
               </h1>
 
               <p className="text-base sm:text-lg text-[#64748B] max-w-xl leading-relaxed">
-                Predict Maharashtra engineering colleges by category rank,
-                percentile, branch, and city.
+                Official JoSAA/CSAB (IIT, NIT, IIIT), MoE NIRF Top-100, 28 State Portals, and Maharashtra CAP predictors in one workspace.
               </p>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
-                <button
-                  onClick={() => setStep(2)}
-                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold px-6 py-3.5 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-sm sm:text-base group cursor-pointer"
+                <Link
+                  href="/all-india"
+                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold px-6 py-3.5 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-sm sm:text-base group"
                 >
-                  Predict My Colleges
+                  <Globe size={17} />
+                  All-India (IIT / NIT / NIRF)
                   <ArrowRight
-                    size={17}
+                    size={16}
                     className="group-hover:translate-x-1 transition-transform"
                   />
+                </Link>
+                <button
+                  onClick={() => setStep(2)}
+                  className="bg-[#172554] hover:bg-[#1E3A8A] text-white font-semibold px-6 py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer"
+                >
+                  MHT-CET Predictor
                 </button>
                 <Link
-                  href="/map"
-                  className="bg-white hover:bg-[#F8FAFC] text-[#172554] border border-[#E2E8F0] font-semibold px-6 py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
+                  href="/map?scope=india"
+                  className="bg-white hover:bg-[#F8FAFC] text-[#172554] border border-[#E2E8F0] font-semibold px-5 py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
                 >
                   <MapPin size={16} className="text-[#4F46E5]" />
-                  College Map
+                  India Map
                 </Link>
               </div>
 
               <div className="grid grid-cols-3 gap-4 pt-6 border-t border-[#E2E8F0]">
                 <div>
                   <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
-                    198k+
+                    265k+
                   </div>
                   <div className="text-xs text-[#64748B] mt-0.5">
-                    Cutoff Records
+                    JoSAA &amp; CAP Cutoffs
                   </div>
                 </div>
                 <div>
                   <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
-                    400
+                    530+
                   </div>
                   <div className="text-xs text-[#64748B] mt-0.5">
-                    Colleges
+                    IIT • NIT • IIIT • DTE
                   </div>
                 </div>
                 <div>
                   <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
-                    R1 – R4
+                    28 States
                   </div>
                   <div className="text-xs text-[#64748B] mt-0.5">
-                    2023–2026 Data
+                    Official Portals &amp; NIRF
                   </div>
                 </div>
               </div>
@@ -799,6 +805,13 @@ export default function Home() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
                 {
+                  icon: Globe,
+                  badge: "INDIA",
+                  title: "All-India JoSAA & NIRF",
+                  desc: "23 IITs, 32 NITs, 26 IIITs, NIRF 100 & 28 States.",
+                  href: "/all-india",
+                },
+                {
                   icon: ListOrdered,
                   badge: "PRO",
                   title: "Option Form & Auditor",
@@ -823,15 +836,8 @@ export default function Home() {
                   icon: Wallet,
                   badge: "PRO",
                   title: "ROI & Net Fees",
-                  desc: "MahaDBT fee waivers vs NIRF salary.",
+                  desc: "MoE / MahaDBT fee waivers vs NIRF salary.",
                   href: "/roi-finder",
-                },
-                {
-                  icon: Activity,
-                  badge: null,
-                  title: "What-If Simulator",
-                  desc: "Check ±2%ile impact on reachability.",
-                  href: "/what-if",
                 },
                 {
                   icon: BarChart3,

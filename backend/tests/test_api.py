@@ -1612,3 +1612,163 @@ def test_pro_option_form_auditor_and_quota_optimizer_gating(monkeypatch):
             db.commit()
         finally:
             db.close()
+
+
+def test_all_india_josaa_nirf_state_portals_and_pro_gating(monkeypatch):
+    import uuid
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import PaymentOrder
+    from backend.api.security import issue_entitlement_token
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+
+    # 1. All-India metadata & official government sources
+    flt = client.get("/api/india/filters")
+    assert flt.status_code == 200
+    fd = flt.json()
+    assert fd["stats"]["total_josaa_records"] > 60000
+    assert fd["stats"]["total_josaa_institutes"] >= 125
+    assert fd["stats"]["nirf_top_100_count"] == 100
+    assert fd["official_sources"]["josaa_portal"] == "https://josaa.nic.in"
+    assert "nirfindia.org" in fd["official_sources"]["nirf_portal"]
+
+    # 2. Official MoE NIRF 2025 Top-100 Rankings & PDF URLs
+    nirf = client.get("/api/india/nirf")
+    assert nirf.status_code == 200
+    nd = nirf.json()
+    assert nd["total"] == 100
+    assert nd["rankings"][0]["nirf_rank"] == 1
+    assert "Madras" in nd["rankings"][0]["institute_name"]
+    assert "nirfindia.org" in nd["rankings"][0]["pdf_url"]
+
+    nirf_mh = client.get("/api/india/nirf?state=Maharashtra").json()
+    assert any("Bombay" in r["institute_name"] for r in nirf_mh["rankings"])
+
+    # 3. All-India State Counselling Portals Hub
+    portals = client.get("/api/india/state-portals")
+    assert portals.status_code == 200
+    pd = portals.json()
+    assert pd["total"] >= 18
+    states_covered = " ".join(p["state"] for p in pd["portals"])
+    for st in ("Maharashtra", "Delhi", "Karnataka", "Tamil Nadu", "West Bengal", "Telangana", "Uttar Pradesh"):
+        assert st in states_covered
+
+    # 4. All-India Map Pins across all Indian states
+    imap = client.get("/api/india/map")
+    assert imap.status_code == 200
+    md = imap.json()
+    assert md["summary"]["iit_count"] == 23
+    assert md["summary"]["nit_count"] >= 31
+    assert md["summary"]["total"] >= 140
+    for pin in md["colleges"]:
+        assert 8.0 <= pin["lat"] <= 35.5
+        assert 68.0 <= pin["lng"] <= 97.5
+
+    # 5. JEE Main Prediction (Free): enforces HS quota rule, MoE 2/3rd waiver, and Free Top-12 cap
+    jm_free = client.post(
+        "/api/india/predict",
+        json={
+            "exam": "JEE_MAIN",
+            "input_mode": "percentile",
+            "percentile": 98.2,
+            "category": "OPEN",
+            "gender": "Female-Only",
+            "home_state": "Maharashtra",
+            "income_bracket": "1l_to_5l",
+        },
+    )
+    assert jm_free.status_code == 200
+    jf = jm_free.json()
+    assert jf["is_pro"] is False
+    assert jf["summary"]["total_matches"] > 12
+    assert len(jf["predictions"]) == 12
+    assert jf["summary"]["locked_count"] == jf["summary"]["total_matches"] - 12
+    assert len(jf["locked_teasers"]) == 3
+    for lt in jf["locked_teasers"]:
+        assert "institute_name" not in lt
+    # HS quota seats can ONLY belong to Maharashtra institutes
+    for row in jf["predictions"]:
+        if row["quota"] == "HS":
+            assert row["state"] == "Maharashtra"
+        if row["institute_type"] == "NIT":
+            assert row["four_year_tuition_saved_inr"] > 300000
+
+    # 6. JEE Advanced Prediction (IITs + < ₹1L 100% MoE Tuition Waiver)
+    ja_free = client.post(
+        "/api/india/predict",
+        json={
+            "exam": "JEE_ADVANCED",
+            "input_mode": "category_rank",
+            "rank": 2500,
+            "category": "OPEN",
+            "gender": "Gender-Neutral",
+            "home_state": "Delhi",
+            "income_bracket": "below_1l",
+        },
+    ).json()
+    assert ja_free["summary"]["total_matches"] > 10
+    assert all(p["institute_type"] == "IIT" for p in ja_free["predictions"])
+    assert all(p["net_annual_tuition_inr"] == 0 for p in ja_free["predictions"])
+    assert all(p["four_year_tuition_saved_inr"] == 800000 for p in ja_free["predictions"])
+
+    # 7. Pro X-Entitlement-Token unlocks full All-India predictions & 45-choice JoSAA Preference Sheet
+    db = AppSessionLocal()
+    pro_key = f"CAP-PRO-{uuid.uuid4().hex[:12].upper()}"
+    order = PaymentOrder(
+        access_key=pro_key,
+        full_name="All India Pro Aspirant",
+        phone="9876543210",
+        plan="pro",
+        amount_inr=199,
+        utr_number=f"INDPRO{uuid.uuid4().hex[:8].upper()}",
+        status="approved",
+    )
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    ord_id = order.id
+    db.close()
+
+    try:
+        pro_tok = issue_entitlement_token(pro_key, "pro")
+        jm_pro = client.post(
+            "/api/india/predict",
+            headers={"X-Entitlement-Token": pro_tok},
+            json={
+                "exam": "JEE_MAIN",
+                "input_mode": "percentile",
+                "percentile": 98.2,
+                "category": "OPEN",
+                "gender": "Female-Only",
+                "home_state": "Maharashtra",
+                "income_bracket": "1l_to_5l",
+            },
+        ).json()
+        assert jm_pro["is_pro"] is True
+        assert jm_pro["summary"]["locked_count"] == 0
+        assert len(jm_pro["predictions"]) > 12
+
+        cl_pro = client.post(
+            "/api/india/choice-list",
+            headers={"X-Entitlement-Token": pro_tok},
+            json={
+                "exam": "JEE_MAIN",
+                "input_mode": "percentile",
+                "percentile": 98.2,
+                "category": "OPEN",
+                "home_state": "Maharashtra",
+                "max_choices": 35,
+            },
+        ).json()
+        assert cl_pro["is_pro"] is True
+        assert cl_pro["locked_choices_count"] == 0
+        assert len(cl_pro["choices"]) == 35
+        ranks = [c["closing_rank"] for c in cl_pro["choices"]]
+        assert ranks == sorted(ranks)
+    finally:
+        db = AppSessionLocal()
+        try:
+            db.query(PaymentOrder).filter(PaymentOrder.id == ord_id).delete()
+            db.commit()
+        finally:
+            db.close()

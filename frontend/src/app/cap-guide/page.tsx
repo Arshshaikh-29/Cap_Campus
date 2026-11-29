@@ -61,8 +61,8 @@ const DOCUMENTS: DocItem[] = [
   { id: "photo", title: "Recent Passport-size Photograph & Signature", appliesTo: "ALL" },
   { id: "caste", title: "Caste Certificate", appliesTo: ["OBC", "SEBC", "VJNT_SBC", "SC_ST"] },
   { id: "validity", title: "Caste Validity Certificate", note: "Or receipt of application as allowed by CET Cell rules", appliesTo: ["OBC", "SEBC", "VJNT_SBC", "SC_ST"] },
-  { id: "ncl", title: "Non-Creamy Layer Certificate (valid for current financial year)", appliesTo: ["OBC", "SEBC", "VJNT_SBC"] },
-  { id: "ews_cert", title: "EWS Eligibility Certificate", note: "Issued by competent authority for the current year", appliesTo: ["EWS"] },
+  { id: "ncl", title: "Non-Creamy Layer Certificate (valid for current financial year)", note: "For All-India JoSAA/CSAB: Central Govt OBC-NCL certificate issued on/after April 1st", appliesTo: ["OBC", "SEBC", "VJNT_SBC"] },
+  { id: "ews_cert", title: "EWS Eligibility Certificate", note: "Issued on/after April 1st for current financial year (Central format for JoSAA)", appliesTo: ["EWS"] },
   { id: "income", title: "Family Income Certificate (from Tahsildar)", note: "TFWS requires annual family income within the CET Cell limit", appliesTo: ["TFWS", "EWS"] },
   { id: "minority_decl", title: "Minority Declaration / Proof of Minority Community", note: "As per the format in the CET Cell brochure", appliesTo: ["MINORITY"] },
   { id: "pwd_cert", title: "Disability Certificate (UDID / Medical Board)", appliesTo: ["PWD"] },
@@ -172,7 +172,7 @@ export default function CapGuidePage() {
               Category document checklist and CAP counselling steps.
             </p>
           </div>
-          <div className="flex gap-2.5 print:hidden">
+          <div className="flex flex-wrap gap-2.5 print:hidden">
             <button
               type="button"
               onClick={() => window.print()}
@@ -181,10 +181,16 @@ export default function CapGuidePage() {
               <Printer size={14} /> Print Checklist
             </button>
             <Link
+              href="/all-india"
+              className="px-4 py-2.5 rounded-xl bg-[#172554] hover:bg-[#1E3A8A] text-white text-xs font-bold flex items-center gap-1.5"
+            >
+              All 28 States &amp; JoSAA <ArrowRight size={14} />
+            </Link>
+            <Link
               href="/?start=1"
               className="px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold flex items-center gap-1.5"
             >
-              Predict Colleges <ArrowRight size={14} />
+              MHT-CET Predictor <ArrowRight size={14} />
             </Link>
           </div>
         </div>

@@ -74,6 +74,7 @@ from .security import (
     verify_razorpay_webhook_signature,
     verify_user_token,
 )
+from .all_india import router as all_india_router
 
 Base.metadata.create_all(bind=engine)
 AppDataBase.metadata.create_all(bind=app_engine)
@@ -106,6 +107,7 @@ PLAN_CATALOG = {
     },
 }
 
+app.include_router(all_india_router)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,

@@ -13,6 +13,7 @@ import {
   Compass,
   CreditCard,
   GitCompare,
+  Globe,
   Layers,
   ListOrdered,
   LogIn,
@@ -38,8 +39,16 @@ interface QuickItem {
 
 const STATIC_COMMANDS: QuickItem[] = [
   {
+    id: "all-india",
+    label: "All-India JoSAA, CSAB & NIRF Top-100 Hub",
+    sublabel: "Predict 23 IITs, 32 NITs, 26 IIITs, Official NIRF 2025 PDFs & 28 State Portals",
+    href: "/all-india",
+    badge: "INDIA",
+    icon: Globe,
+  },
+  {
     id: "predictor",
-    label: "College Predictor Wizard",
+    label: "MHT-CET College Predictor Wizard",
     sublabel: "Multi-branch & multi-city category rank + percentile predictor",
     href: "/?start=1",
     icon: Compass,

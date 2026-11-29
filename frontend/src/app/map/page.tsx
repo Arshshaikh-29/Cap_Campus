@@ -86,6 +86,7 @@ export default function CollegeMapPage() {
   const [categories, setCategories] = useState<string[]>([]);
 
   // Mode & filters
+  const [mapScope, setMapScope] = useState<"maharashtra" | "india">("maharashtra");
   const [scoreMode, setScoreMode] = useState(false);
   const [inputType, setInputType] = useState<"percentile" | "rank">("percentile");
   const [scoreVal, setScoreVal] = useState("96.50");
@@ -185,6 +186,21 @@ export default function CollegeMapPage() {
     []
   );
 
+  const fetchIndiaMapData = useCallback(async () => {
+    setLoading(true);
+    setFetchError("");
+    try {
+      const res = await axios.get(`${API_BASE}/india/map`, { timeout: 25000 });
+      setColleges(res.data?.colleges || []);
+      setSummary(res.data?.summary || null);
+      setFocusTarget({ lat: 22.5, lng: 79.0, zoom: 5, nonce: Date.now() });
+    } catch {
+      setFetchError("Could not load All-India campus pins. Please retry.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     axios
       .get(`${API_BASE}/filters`)
@@ -212,6 +228,12 @@ export default function CollegeMapPage() {
       const b = qs.get("b");
       const c = qs.get("c");
       const col = qs.get("college");
+      const sc = qs.get("scope");
+      if (sc === "india") {
+        setMapScope("india");
+        fetchIndiaMapData();
+        return () => window.removeEventListener("cap_bookmarks_updated", syncBm);
+      }
 
       if (p || r) {
         initScoreMode = true;
@@ -250,7 +272,7 @@ export default function CollegeMapPage() {
     });
 
     return () => window.removeEventListener("cap_bookmarks_updated", syncBm);
-  }, [fetchMapData]);
+  }, [fetchMapData, fetchIndiaMapData]);
 
   const enrichedColleges = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -402,7 +424,52 @@ export default function CollegeMapPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {/* All-India vs Maharashtra Scope Switcher */}
+              <div className="inline-flex bg-[#EEF2FF] p-1 rounded-xl border border-[#4F46E5]/20 text-xs font-bold">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMapScope("india");
+                    setScoreMode(false);
+                    setSelected(null);
+                    fetchIndiaMapData();
+                  }}
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    mapScope === "india"
+                      ? "bg-[#172554] text-white shadow-2xs"
+                      : "text-[#4F46E5] hover:text-[#172554]"
+                  }`}
+                >
+                  All-India (IIT/NIT/NIRF)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMapScope("maharashtra");
+                    setSelected(null);
+                    setFocusTarget({ lat: 19.15, lng: 75.35, zoom: 7, nonce: Date.now() });
+                    fetchMapData({
+                      useScore: scoreMode,
+                      mode: inputType,
+                      score: scoreVal,
+                      cat: category,
+                      cityFilter: city,
+                      branchFilter: branch,
+                      insights: insightsOnly,
+                    });
+                  }}
+                  className={`px-3 py-1.5 rounded-lg transition-all cursor-pointer ${
+                    mapScope === "maharashtra"
+                      ? "bg-[#172554] text-white shadow-2xs"
+                      : "text-[#4F46E5] hover:text-[#172554]"
+                  }`}
+                >
+                  Maharashtra (400)
+                </button>
+              </div>
+
               {/* Browse vs Score Match Mode */}
+              {mapScope === "maharashtra" && (
               <div className="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs font-bold">
                 <button
                   type="button"
@@ -450,6 +517,7 @@ export default function CollegeMapPage() {
                   <Sparkles size={12} /> Score Match Map
                 </button>
               </div>
+              )}
 
               <button
                 type="button"
@@ -768,7 +836,7 @@ export default function CollegeMapPage() {
                     <div className="flex items-center justify-between gap-2 text-[10px] mb-1">
                       <span className="inline-flex items-center gap-1.5 font-mono font-bold text-slate-600">
                         <span className={`w-2 h-2 rounded-full ${bandDot}`} />
-                        DTE {c.college_code} • {c.city}
+                        {mapScope === "india" ? c.college_code : `DTE ${c.college_code}`} • {c.city}
                       </span>
                       {c.distance_km != null && (
                         <span className="font-mono font-bold text-electric-blue bg-[#EEF2FF] px-1.5 py-0.5 rounded">
@@ -884,7 +952,7 @@ export default function CollegeMapPage() {
                 <div className="space-y-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono font-bold">
                     <span className="bg-[#172554] text-white px-2 py-0.5 rounded">
-                      DTE {selected.college_code}
+                      {mapScope === "india" ? selected.college_code : `DTE ${selected.college_code}`}
                     </span>
                     <span className="bg-slate-100 text-slate-700 px-2 py-0.5 rounded flex items-center gap-1">
                       <MapPin size={10} className="text-electric-blue" />
@@ -934,16 +1002,20 @@ export default function CollegeMapPage() {
                             ? selected.matched_percentile
                             : selected.top_cutoff_percentile
                         ).toFixed(2)}%`
+                      : selected.top_cutoff_rank != null
+                      ? `#${Number(selected.top_cutoff_rank).toLocaleString()}`
                       : "N/A"}
                   </div>
                 </div>
                 <div className="p-2 rounded-xl bg-emerald-50/70 border border-emerald-200/80">
                   <div className="text-[9px] font-bold uppercase text-emerald-700">
-                    NIRF Median
+                    {mapScope === "india" ? "NIRF Score" : "NIRF Median"}
                   </div>
                   <div className="text-xs font-extrabold font-mono text-emerald-800 mt-0.5">
                     {selected.nirf_median_lpa != null
-                      ? `₹${Number(selected.nirf_median_lpa).toFixed(1)} LPA`
+                      ? mapScope === "india"
+                        ? `${Number(selected.nirf_median_lpa).toFixed(2)}`
+                        : `₹${Number(selected.nirf_median_lpa).toFixed(1)} LPA`
                       : "See Portal"}
                   </div>
                 </div>
@@ -981,10 +1053,10 @@ export default function CollegeMapPage() {
                   <ExternalLink size={10} />
                 </a>
                 <Link
-                  href={`/college/${selected.college_code}`}
+                  href={mapScope === "india" ? "/all-india" : `/college/${selected.college_code}`}
                   className="flex-1 px-3 py-2 rounded-xl bg-[#172554] hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
                 >
-                  Full Profile <ArrowRight size={12} />
+                  {mapScope === "india" ? "JoSAA Hub" : "Full Profile"} <ArrowRight size={12} />
                 </Link>
                 {selected.official_website && (
                   <a
