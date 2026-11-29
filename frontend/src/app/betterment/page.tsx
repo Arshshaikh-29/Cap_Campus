@@ -26,6 +26,7 @@ import {
   GPAY_NUMBER,
   PlanSession,
   escapeCSVCell,
+  getEntitlementHeaders,
   getStoredPlan,
   isProActive,
   openUpgradeModal,
@@ -119,11 +120,7 @@ export default function BettermentRadarPage() {
 
     setLoading(true);
     try {
-      const headers: Record<string, string> = {};
-      const activeTok = token ?? getStoredPlan().entitlementToken;
-      if (activeTok) {
-        headers["X-Entitlement-Token"] = activeTok;
-      }
+      const headers = getEntitlementHeaders(token);
       const res = await axios.post(`${API_BASE}/betterment-radar`, payload, {
         headers,
       });
@@ -193,6 +190,15 @@ export default function BettermentRadarPage() {
         { mode: inputType, pct: percentile, rnk: rank, cat: category, br: branches, ct: cities },
         planSession.entitlementToken
       );
+    } else if (data && !proActive && data.is_pro) {
+      runRadarWith({
+        mode: inputType,
+        pct: percentile,
+        rnk: rank,
+        cat: category,
+        br: branches,
+        ct: cities,
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proActive]);

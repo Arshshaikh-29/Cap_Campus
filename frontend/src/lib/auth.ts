@@ -1,5 +1,6 @@
 import axios from "axios";
 import type { BookmarkedItem } from "@/components/NavigationShell";
+import { clearStoredPlan, getStoredPlan } from "@/lib/plan";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 const AUTH_STORAGE_KEY = "cap_compass_google_auth_v1";
@@ -48,6 +49,18 @@ export function saveStoredAuth(session: AuthSession) {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
+    const currentPlan = getStoredPlan();
+    const nextEmail = (session.user?.email || "").trim().toLowerCase();
+    const planOwner = (currentPlan.ownerEmail || "").trim().toLowerCase();
+    // Immediately purge any local Pro pass that is unbound or belongs to a different Google email
+    if (
+      (currentPlan.plan === "pro" || currentPlan.plan === "vip") &&
+      (!planOwner || planOwner !== nextEmail)
+    ) {
+      clearStoredPlan();
+    } else {
+      window.dispatchEvent(new Event("cap_plan_updated"));
+    }
     window.dispatchEvent(new Event("cap_auth_updated"));
   } catch {
     // ignore storage errors
@@ -59,6 +72,7 @@ export function clearStoredAuth() {
   try {
     window.localStorage.removeItem(AUTH_STORAGE_KEY);
     window.dispatchEvent(new Event("cap_auth_updated"));
+    window.dispatchEvent(new Event("cap_plan_updated"));
   } catch {
     // ignore storage errors
   }
@@ -67,6 +81,7 @@ export function clearStoredAuth() {
 export async function logoutFromServer(): Promise<void> {
   const session = getStoredAuth();
   clearStoredAuth();
+  clearStoredPlan();
   if (!session?.token) return;
   try {
     await axios.post(

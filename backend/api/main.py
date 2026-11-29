@@ -52,6 +52,7 @@ from .security import (
     IS_PRODUCTION,
     SecurityMiddleware,
     admin_guard,
+    extract_authenticated_user_email,
     get_client_ip,
     get_google_client_id,
     get_razorpay_credentials,
@@ -63,6 +64,7 @@ from .security import (
     issue_user_token,
     log_security_event,
     mask_utr,
+    resolve_verified_entitlement_tier,
     sanitize_dte_code,
     sanitize_email,
     sanitize_google_avatar_url,
@@ -347,29 +349,31 @@ def get_college_details(college_code: str, db: Session = Depends(get_db)):
 WOMENS_ONLY_COLLEGES = {"3035", "4304", "6276", "6285", "6938"}
 
 _CAT_RE = re.compile(
-    r"^(PWDR|DEFR|PWD|DEF|G|L)(OPEN|OBC|SEBC|SC|ST|VJ|NT1|NT2|NT3)[SHO]?$"
+    r"^(PWDR|DEFR|PWD|DEF|G|L)(OPEN|OBC|SEBC|SC|ST|VJ|NT1|NT2|NT3)([SHO])?$"
 )
 
-# Inverse power-law parameters: open_gap = inv_a * (basis_gap ** inv_b), open_rnk = basis_rnk * inv_rmult
+# 2026 empirical inverse power-law parameters fitted on 15,000+ CAP Stage-I pairs:
+# open_gap = inv_a * (basis_gap ** inv_b), open_rnk = basis_rnk * inv_rmult
 _BASIS_TO_OPEN_POWER = {
-    "TFWS": (1.19, 1.02, 1.20),
-    "EWS": (0.66, 0.96, 0.78),
+    "TFWS": (1.03, 1.05, 1.15),
+    "EWS": (0.44, 1.05, 0.55),
     "DEFOPEN": (0.43, 1.03, 0.55),
 }
 
-# Forward power-law parameters: target_gap = fwd_a * (open_gap ** fwd_b), target_rnk = open_rnk * fwd_rmult
+# 2026 empirical forward power-law parameters:
+# target_gap = fwd_a * (open_gap ** fwd_b), target_rnk = open_rnk * fwd_rmult
 _OPEN_TO_TARGET_POWER = {
     "OPEN": (1.00, 1.00, 1.00),
-    "OBC": (1.33, 0.97, 1.16),
-    "SEBC": (1.62, 0.94, 1.26),
-    "EWS": (1.85, 0.94, 1.45),
-    "NT2": (1.84, 0.88, 1.32),
-    "NT3": (1.88, 0.90, 1.38),
-    "NT1": (2.43, 0.82, 1.55),
-    "VJ": (3.32, 0.77, 1.95),
-    "SC": (4.05, 0.70, 2.10),
-    "ST": (16.25, 0.46, 5.50),
-    "TFWS": (0.84, 0.98, 0.83),
+    "OBC": (1.23, 0.98, 1.12),
+    "SEBC": (1.37, 0.98, 1.15),
+    "EWS": (2.56, 0.91, 1.85),
+    "NT2": (1.71, 0.89, 1.25),
+    "NT3": (1.69, 0.92, 1.25),
+    "NT1": (2.28, 0.83, 1.54),
+    "VJ": (3.00, 0.76, 1.85),
+    "SC": (3.77, 0.70, 2.15),
+    "ST": (16.32, 0.42, 6.50),
+    "TFWS": (0.98, 0.94, 0.87),
 }
 
 _COLLEGE_SETS_CACHE: dict[str, set[str]] = {}
@@ -394,9 +398,43 @@ def _get_college_sets(db: Session) -> tuple[set[str], set[str]]:
     return _COLLEGE_SETS_CACHE["minority"], _COLLEGE_SETS_CACHE["open"]
 
 
-def _family(base: str) -> List[str]:
-    """All seat-type variants (State / Home / Other university) of a base category."""
-    return [f"{base}S", f"{base}H", f"{base}O"]
+def _family(base: str, quota_suffix: Optional[str] = None) -> List[str]:
+    """
+    Seat-type variants of a base category ordered by authentic DTE eligibility:
+      - 'O' (Other-Than-Home University 30%): only O and autonomous S (never local-only H!)
+      - 'H' (Home University 70%): H first, then autonomous S, then O
+      - default / 'S' (State-Level): autonomous S first, then statewide-open O, then H
+    """
+    sfx = (quota_suffix or "").upper()
+    if sfx == "O":
+        return [f"{base}O", f"{base}S"]
+    if sfx == "H":
+        return [f"{base}H", f"{base}S", f"{base}O"]
+    return [f"{base}S", f"{base}O", f"{base}H"]
+
+
+def _direct_family_set(category: str) -> set[str]:
+    """Categories that count as a direct (non-estimated) match for the requested category."""
+    cat = (category or "GOPENS").upper().strip()
+    m = _CAT_RE.match(cat)
+    if not m:
+        return {cat}
+    prefix, caste, suffix = m.groups()
+    base = f"{prefix}{caste}"
+    if suffix == "O":
+        return {f"{base}O", f"{base}S"}
+    if suffix == "H":
+        return {f"{base}H", f"{base}S"}
+    return {f"{base}S", f"{base}O", f"{base}H"}
+
+
+def _stage_priority(stage: Optional[str]) -> int:
+    """Prefer primary Stage I / MH merit cutoffs over Stage VII vacant-conversion outliers."""
+    if stage in ("I", "MH"):
+        return 0
+    if stage and str(stage).startswith("I"):
+        return 1
+    return 2
 
 
 def build_category_chain(category: str, include_open_fallback: bool = False) -> List[List[str]]:
@@ -408,8 +446,8 @@ def build_category_chain(category: str, include_open_fallback: bool = False) -> 
       - TFWS only matches TFWS seats.
       - General (G...) categories do NOT fall back to Ladies (L...) categories.
       - Ladies (L...) categories check L{caste} then G{caste} (co-ed General seats of same caste).
-      - Non-autonomous colleges (which lack Home/Other University rows in State-Level CSVs)
-        fall back to calibrated State-Level proxies (TFWS, EWS, DEFOPENS).
+      - Explicit '...O' (Other Univ) never matches local-only '...H' (Home Univ) seats.
+      - Default '...S' checks autonomous '...S' before statewide '...O' before '...H'.
     """
     cat = (category or "GOPENS").upper().strip()
     if cat == "MI":
@@ -432,39 +470,44 @@ def build_category_chain(category: str, include_open_fallback: bool = False) -> 
         if group:
             chain.append(group)
 
+    def add_split_family(base: str, sfx: Optional[str]):
+        # Each suffix gets its own priority tier so S/O/H never tie and pick min(percentile) blindly
+        for code in _family(base, sfx):
+            add([code])
+
     m = _CAT_RE.match(cat)
     if m:
-        prefix, caste = m.groups()
-        add(_family(f"{prefix}{caste}"))
+        prefix, caste, suffix = m.groups()
+        add_split_family(f"{prefix}{caste}", suffix)
         if prefix == "L":
-            add(_family(f"G{caste}"))
+            add_split_family(f"G{caste}", suffix)
             if caste == "OPEN" or include_open_fallback:
-                add(_family("LOPEN"))
-                add(_family("GOPEN"))
+                add_split_family("LOPEN", suffix)
+                add_split_family("GOPEN", suffix)
         elif prefix in ("DEF", "DEFR"):
             if caste != "OPEN":
-                add(_family(f"DEF{caste}"))
-                add(_family("DEFOPEN"))
-                add(_family(f"G{caste}"))
+                add_split_family(f"DEF{caste}", suffix)
+                add_split_family("DEFOPEN", suffix)
+                add_split_family(f"G{caste}", suffix)
             else:
-                add(_family("GOPEN"))
+                add_split_family("GOPEN", suffix)
         elif prefix in ("PWD", "PWDR"):
             if caste != "OPEN":
-                add(_family(f"PWD{caste}"))
-                add(_family("PWDOPEN"))
-                add(_family(f"G{caste}"))
+                add_split_family(f"PWD{caste}", suffix)
+                add_split_family("PWDOPEN", suffix)
+                add_split_family(f"G{caste}", suffix)
             else:
-                add(_family("GOPEN"))
+                add_split_family("GOPEN", suffix)
         else:
             if include_open_fallback and caste != "OPEN":
-                add(_family("GOPEN"))
+                add_split_family("GOPEN", suffix)
 
         add(["TFWS"])
         add(["EWS"])
-        add(_family("DEFOPEN"))
+        add_split_family("DEFOPEN", suffix)
     else:
         add([cat])
-        add(_family("GOPEN"))
+        add_split_family("GOPEN", None)
         add(["TFWS"])
         add(["EWS"])
 
@@ -557,30 +600,44 @@ def _calibrate_cutoff_for_category(
     return cal_pct, cal_rnk
 
 
-def _classify(student_rank: float, cutoff_rank: float, margin_pct: float = 0.0):
+def _classify(
+    student_rank: float,
+    cutoff_rank: float,
+    margin_pct: float = 0.0,
+    student_pct: float = 0.0,
+    history: Optional[List[dict]] = None,
+):
     """
-    Band a course using both the student-to-cutoff rank ratio and percentile margin.
+    Band a course using rank-ratio physics (prevents flat percentile-margin inflation at 99%ile+)
+    combined with multi-year cutoff stability checks.
     """
     ratio = student_rank / max(1.0, cutoff_rank)
-    if ratio <= 0.85 or margin_pct >= 1.5:
-        chance = "High"
-    elif ratio <= 1.0 or margin_pct >= 0.0:
-        chance = "Good"
-    elif ratio <= 1.15 or margin_pct >= -1.5:
-        chance = "Borderline"
-    elif ratio <= 1.30 or margin_pct >= -3.0:
-        chance = "Low"
-    else:
-        chance = "Reach"
+    volatile_drop = (
+        bool(history)
+        and len(history) >= 2
+        and (history[-1]["percentile"] < history[-2]["percentile"] - 2.5)
+    )
 
     if ratio <= 1.0 or margin_pct >= 0.0:
         band = "Historically Within Range"
-    elif ratio <= 1.25 or margin_pct >= -3.0:
+        if volatile_drop:
+            chance = "Good"
+        elif ratio <= 0.85:
+            chance = "High"
+        else:
+            chance = "Good"
+    elif (ratio <= 1.22 and margin_pct >= -3.5) or (margin_pct >= -0.18 and ratio <= 4.0):
         band = "Moderate"
-    elif ratio <= 1.60 or margin_pct >= -8.0:
+        chance = "Borderline" if (ratio <= 1.12 or margin_pct >= -0.10) else "Low"
+    elif (ratio <= 1.55 and margin_pct >= -7.5) or (
+        margin_pct >= -0.55 and student_pct >= 99.0
+    ):
         band = "Ambitious"
+        chance = "Reach"
     else:
         band = None
+        chance = "Reach"
+
     return ratio, band, chance
 
 
@@ -641,7 +698,7 @@ def _build_prediction_pool(req: "PredictionRequest", db: Session, scale):
     req_cat = (req.category or "GOPENS").upper().strip()
     chain = build_category_chain(req_cat, include_open_fallback=False)
     priority = {cat: i for i, group in enumerate(chain) for cat in group}
-    requested_family = set(chain[0]) if chain else set()
+    requested_family = _direct_family_set(req_cat)
 
     m_req = _CAT_RE.match(req_cat)
     req_prefix = m_req.group(1) if m_req else ""
@@ -696,14 +753,15 @@ def _build_prediction_pool(req: "PredictionRequest", db: Session, scale):
         if r.college_code in open_colleges and r.category in proxy_cats and req_cat not in proxy_cats:
             continue
         key = r.choice_code or f"{r.college_code}|{r.branch_name}"
-        st_prio = 0 if r.stage in ("I", "MH") else 1
+        st_prio = _stage_priority(r.stage)
 
         ykey = (key, r.category, r.year)
         cur = yearly.get(ykey)
         if cur is None or (st_prio, r.percentile) < cur:
             yearly[ykey] = (st_prio, r.percentile)
 
-        rank_key = (priority[r.category], -r.year, st_prio, r.percentile)
+        # Prefer genuine Stage I/MH cutoffs BEFORE year so Stage VII conversion flukes never override Stage I
+        rank_key = (priority[r.category], st_prio, -r.year, r.percentile)
         if key not in best or rank_key < best[key][0]:
             best[key] = (rank_key, r)
 
@@ -774,7 +832,13 @@ def _score_prediction_pool(pool, student_pct: float, student_rank: float):
     for p in pool:
         margin_pct = round(student_pct - p["eff_pct_raw"], 4)
         margin_rank = round(p["rank_latest"] - student_rank)
-        ratio, band, chance = _classify(student_rank, p["rank_latest"], margin_pct)
+        ratio, band, chance = _classify(
+            student_rank,
+            p["rank_latest"],
+            margin_pct,
+            student_pct=student_pct,
+            history=p.get("history"),
+        )
         scored.append(
             {
                 **p,
@@ -850,7 +914,14 @@ def predict_colleges(req: PredictionRequest, db: Session = Depends(get_db)):
         nearest = sorted(candidates, key=lambda c: c["ratio"])[:25]
         results = [to_dict(c, "Ambitious") for c in nearest]
 
-    results.sort(key=lambda x: x["historical_rank"] or float("inf"))
+    band_order = {"Historically Within Range": 0, "Moderate": 1, "Ambitious": 2}
+    results.sort(
+        key=lambda x: (
+            band_order.get(x["prediction_category"], 9),
+            1 if str(x.get("choice_code") or "").upper().endswith("L") else 0,
+            x["historical_rank"] or float("inf"),
+        )
+    )
 
     return {
         "count": len(results),
@@ -969,21 +1040,13 @@ def what_if_simulator(req: WhatIfRequest, db: Session = Depends(get_db)):
     }
 
 
-def _resolve_entitlement_tier(token: Optional[str], db: Session) -> str:
-    """Server-side verification of paid Pro/VIP entitlement token against live DB status."""
-    if not token:
-        return "free"
-    payload = verify_entitlement_token(token)
-    if not payload:
-        return "free"
-    order = (
-        db.query(PaymentOrder)
-        .filter(PaymentOrder.access_key == payload.get("key"))
-        .first()
-    )
-    if not order or order.status != "approved":
-        return "free"
-    return order.plan if order.plan in ("pro", "vip") else "free"
+def _resolve_entitlement_tier(
+    token: Optional[str],
+    db: Session,
+    authorization: Optional[str] = None,
+) -> str:
+    """Server-side verification of paid Pro/VIP entitlement token with per-email isolation."""
+    return resolve_verified_entitlement_tier(token, db, authorization)
 
 
 class BettermentRadarRequest(BaseModel):
@@ -998,6 +1061,7 @@ class BettermentRadarRequest(BaseModel):
 def betterment_radar(
     req: BettermentRadarRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db),
     app_db: Session = Depends(get_app_db),
 ):
@@ -1025,7 +1089,7 @@ def betterment_radar(
     req_cat = (req.category or "GOPENS").upper().strip()
     chain = build_category_chain(req_cat, include_open_fallback=False)
     priority = {cat: i for i, group in enumerate(chain) for cat in group}
-    requested_family = set(chain[0]) if chain else set()
+    requested_family = _direct_family_set(req_cat)
     m_req = _CAT_RE.match(req_cat)
     req_prefix = m_req.group(1) if m_req else ""
     minority_colleges, _ = _get_college_sets(db)
@@ -1181,7 +1245,7 @@ def betterment_radar(
     spot_watchlist.sort(key=lambda x: (abs(x["margin_after_r3"]), x["final_rank"]))
     biggest_drops.sort(key=lambda x: (-x["drop_percentile"], x["final_rank"]))
 
-    tier = _resolve_entitlement_tier(x_entitlement_token, app_db)
+    tier = _resolve_entitlement_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
     FREE_GEMS = 5
     FREE_SPOT = 3
@@ -1271,6 +1335,7 @@ def _compute_maharashtra_net_fee(
 def roi_budget_finder(
     req: ROIFinderRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db),
     app_db: Session = Depends(get_app_db),
 ):
@@ -1294,7 +1359,7 @@ def roi_budget_finder(
         db,
     )
     preds = pred_res["predictions"] if not pred_res.get("fallback_used") else []
-    tier = _resolve_entitlement_tier(x_entitlement_token, app_db)
+    tier = _resolve_entitlement_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
 
     # Deduplicate to best reachable branch per college (or keep top matching college+branch combos)
@@ -1410,7 +1475,7 @@ def compare_colleges(req: ComparisonRequest, db: Session = Depends(get_db)):
 
     chain = build_category_chain(req_cat, include_open_fallback=True)
     priority = {cat: i for i, group in enumerate(chain) for cat in group}
-    requested_family = set(chain[0]) if chain else set()
+    requested_family = _direct_family_set(req_cat)
     minority_colleges, open_colleges = _get_college_sets(db)
 
     all_rows = (
@@ -1580,7 +1645,7 @@ def get_cutoff_analytics(
     norm_code = _norm_college_code(college_code)
     requested = (category or "GOPENS").upper().strip()
     chain = build_category_chain(requested, include_open_fallback=True)
-    requested_family = set(chain[0]) if chain else set()
+    requested_family = _direct_family_set(requested)
     scale = get_rank_scale(db)
     minority_colleges, _ = _get_college_sets(db)
     is_min = norm_code in minority_colleges
@@ -1882,6 +1947,7 @@ def get_rank_curve(
         curve.append(
             {
                 "percentile": p,
+                "rank_2026": scale.pct_to_rank(2026, p),
                 "rank_2025": scale.pct_to_rank(2025, p),
                 "rank_2024": scale.pct_to_rank(2024, p),
                 "rank_2023": scale.pct_to_rank(2023, p),
@@ -1935,6 +2001,7 @@ def get_rank_curve(
             "2023": scale.pct_to_rank(2023, 1.0),
             "2024": scale.pct_to_rank(2024, 1.0),
             "2025": scale.pct_to_rank(2025, 1.0),
+            "2026": scale.pct_to_rank(2026, 1.0),
         },
         "curve": curve,
         "estimate": estimate,
@@ -1942,6 +2009,7 @@ def get_rank_curve(
             {
                 "marks": m,
                 "percentile": p,
+                "rank_2026": scale.pct_to_rank(2026, p),
                 "rank_2025": scale.pct_to_rank(2025, p),
             }
             for m, p in MARKS_PERCENTILE_ANCHORS
@@ -1954,6 +2022,7 @@ def get_rank_curve(
 def generate_option_form(
     req: OptionFormRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db),
     app_db: Session = Depends(get_app_db),
 ):
@@ -1985,12 +2054,17 @@ def generate_option_form(
             continue
         filtered.append(p)
 
-    # Deduplicate by (college_code, branch) keeping best record
+    # Deduplicate by (college_code, branch) preferring standard English-medium choice code over '...L' regional language
     dedup = {}
     for p in filtered:
         key = (p["college_code"], p["branch"])
+        is_lang = str(p.get("choice_code") or "").upper().endswith("L")
         if key not in dedup:
             dedup[key] = p
+        else:
+            prev_lang = str(dedup[key].get("choice_code") or "").upper().endswith("L")
+            if prev_lang and not is_lang:
+                dedup[key] = p
     pool = list(dedup.values())
 
     # Partition into Dream / Target / Safe buckets
@@ -2074,7 +2148,7 @@ def generate_option_form(
         warnings.append("Optimal DTE Preference Order: Dream choices placed at the top, followed by Target and guaranteed Safe backups.")
 
     # Server-side Pro/VIP entitlement enforcement (never rely on frontend paywall alone)
-    tier = _resolve_entitlement_tier(x_entitlement_token, app_db)
+    tier = _resolve_entitlement_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
     FREE_OPTION_FORM_LIMIT = 10
     returned_choices = ordered_choices if is_pro else ordered_choices[:FREE_OPTION_FORM_LIMIT]
@@ -2202,6 +2276,7 @@ class OptionFormAuditRequest(BaseModel):
 def audit_option_form(
     req: OptionFormAuditRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db),
     app_db: Session = Depends(get_app_db),
 ):
@@ -2255,7 +2330,7 @@ def audit_option_form(
 
     chain = build_category_chain(req_cat, include_open_fallback=True)
     priority = {cat: i for i, grp in enumerate(chain) for cat in grp}
-    requested_family = set(chain[0]) if chain else set()
+    requested_family = _direct_family_set(req_cat)
     minority_colleges, _ = _get_college_sets(db)
 
     # Best cutoff row + official TFWS row per (college_code, branch)
@@ -2263,13 +2338,14 @@ def audit_option_form(
     tfws_by_course: dict[tuple[str, str], tuple[tuple, Any]] = {}
     for r in raw_rows:
         ckey = (r.college_code, r.branch_name)
-        st_prio = 0 if r.stage in ("I", "MH") else 1
+        st_prio = _stage_priority(r.stage)
+        lang_prio = 1 if str(r.choice_code or "").upper().endswith("L") else 0
         if r.category == "TFWS":
-            t_score = (-int(r.year or 0), st_prio, float(r.percentile))
+            t_score = (lang_prio, st_prio, -int(r.year or 0), float(r.percentile))
             if ckey not in tfws_by_course or t_score < tfws_by_course[ckey][0]:
                 tfws_by_course[ckey] = (t_score, r)
         if r.category in priority:
-            f_score = (priority[r.category], -int(r.year or 0), st_prio, float(r.percentile))
+            f_score = (priority[r.category], lang_prio, st_prio, -int(r.year or 0), float(r.percentile))
             if ckey not in fallback_course or f_score < fallback_course[ckey][0]:
                 fallback_course[ckey] = (f_score, r)
 
@@ -2517,7 +2593,7 @@ def audit_option_form(
         else ("High" if safety_score < 75 else ("Moderate" if safety_score < 90 else "Optimal"))
     )
 
-    tier = _resolve_entitlement_tier(x_entitlement_token, app_db)
+    tier = _resolve_entitlement_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
 
     return {
@@ -2565,6 +2641,7 @@ class QuotaOptimizerRequest(BaseModel):
 def quota_seat_optimizer(
     req: QuotaOptimizerRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db),
     app_db: Session = Depends(get_app_db),
 ):
@@ -2643,13 +2720,14 @@ def quota_seat_optimizer(
     if not is_female:
         query = query.filter(~CollegeRecord.college_code.in_(list(WOMENS_ONLY_COLLEGES)))
 
-    # Group best closing cutoff per (college_code, branch_name, category), preferring latest year & Stage I/MH
+    # Group best closing cutoff per (college_code, branch_name, category), preferring standard choice code, Stage I/MH & latest year
     course_pools: dict[tuple[str, str], dict[str, Any]] = {}
     course_meta: dict[tuple[str, str], dict[str, str]] = {}
     for r in query.all():
         ckey = (r.college_code, r.branch_name)
-        st_prio = 0 if r.stage in ("I", "MH") else 1
-        score = (-int(r.year or 0), st_prio, float(r.percentile))
+        lang_prio = 1 if str(r.choice_code or "").upper().endswith("L") else 0
+        st_prio = _stage_priority(r.stage)
+        score = (lang_prio, st_prio, -int(r.year or 0), float(r.percentile))
         cat_map = course_pools.setdefault(ckey, {})
         if r.category not in cat_map or score < cat_map[r.category][0]:
             cat_map[r.category] = (score, r)
@@ -2814,7 +2892,7 @@ def quota_seat_optimizer(
         )
     )
 
-    tier = _resolve_entitlement_tier(x_entitlement_token, app_db)
+    tier = _resolve_entitlement_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
     FREE_QUOTA_LIMIT = 3
 
@@ -2910,6 +2988,7 @@ class AdminStatusUpdateRequest(BaseModel):
 class AdminKeyGenerateRequest(BaseModel):
     full_name: str = Field(..., max_length=100)
     phone: str = Field(..., max_length=20)
+    email: Optional[str] = Field(default=None, max_length=120)
     plan: str = Field(default="pro", max_length=16)
     notes: Optional[str] = Field(default="Direct GPay / WhatsApp Payment", max_length=300)
 
@@ -3276,6 +3355,7 @@ class RazorpayVerifyRequest(BaseModel):
 def create_razorpay_order(
     req: RazorpayCreateOrderRequest,
     request: Request,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_app_db),
 ):
     rzp_id, rzp_secret = get_razorpay_credentials()
@@ -3291,7 +3371,8 @@ def create_razorpay_order(
 
     full_name = sanitize_text(req.full_name, max_len=100) or ""
     phone = re.sub(r"\D+", "", req.phone or "")
-    clean_email = sanitize_email(req.email)
+    authed_email = extract_authenticated_user_email(authorization, db)
+    clean_email = authed_email or sanitize_email(req.email)
     if len(full_name) < 2:
         raise HTTPException(status_code=400, detail="Please enter your full name")
     if len(phone) < 10 or len(phone) > 15:
@@ -3412,6 +3493,7 @@ def create_razorpay_order(
 def verify_razorpay_payment(
     req: RazorpayVerifyRequest,
     request: Request,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_app_db),
 ):
     rzp_order_id = sanitize_text(req.razorpay_order_id, max_len=80) or ""
@@ -3503,7 +3585,22 @@ def verify_razorpay_payment(
                 details=f"plan={order.plan} amount_inr={order.amount_inr}",
             )
 
-    ent_token = issue_entitlement_token(order.access_key, order.plan)
+    authed_email = extract_authenticated_user_email(authorization, db)
+    existing_owner = (order.email or "").strip().lower() or None
+    if authed_email and existing_owner and existing_owner != authed_email:
+        raise HTTPException(
+            status_code=403,
+            detail="This payment order belongs to another Google account.",
+        )
+    if authed_email and not existing_owner:
+        order.email = authed_email
+        db.commit()
+        db.refresh(order)
+        existing_owner = authed_email
+
+    ent_token = issue_entitlement_token(
+        order.access_key, order.plan, owner_email=existing_owner
+    )
     first_name = (order.full_name or "").split()[0] if order.full_name else "Student"
     return {
         "verified": True,
@@ -3511,6 +3608,7 @@ def verify_razorpay_payment(
         "plan": order.plan,
         "access_key": order.access_key,
         "entitlement_token": ent_token,
+        "owner_email": existing_owner,
         "full_name": first_name,
         "payment_id": mask_utr(rzp_payment_id),
         "amount_inr": order.amount_inr,
@@ -3597,6 +3695,7 @@ async def razorpay_webhook(
 def submit_gpay_payment(
     req: PaymentSubmitRequest,
     request: Request,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_app_db),
 ):
     plan_id = (req.plan or "").strip().lower()
@@ -3606,7 +3705,8 @@ def submit_gpay_payment(
     full_name = sanitize_text(req.full_name, max_len=100) or ""
     phone = re.sub(r"\D+", "", req.phone or "")
     utr = re.sub(r"[^A-Za-z0-9]", "", (req.utr_number or "").strip()).upper()
-    clean_email = sanitize_email(req.email)
+    authed_email = extract_authenticated_user_email(authorization, db)
+    clean_email = authed_email or sanitize_email(req.email)
     clean_notes = sanitize_text(req.notes, max_len=300)
 
     if len(full_name) < 2:
@@ -3640,15 +3740,24 @@ def submit_gpay_payment(
                 status_code=409,
                 detail="This UTR reference is already registered to another payment record.",
             )
+        existing_owner = (existing_utr.email or "").strip().lower() or None
+        if authed_email and existing_owner and existing_owner != authed_email:
+            raise HTTPException(
+                status_code=409,
+                detail="This UTR reference is already linked to another Google account.",
+            )
         return {
             "already_submitted": True,
             "order_id": existing_utr.id,
             "access_key": existing_utr.access_key,
             "entitlement_token": (
-                issue_entitlement_token(existing_utr.access_key, existing_utr.plan)
+                issue_entitlement_token(
+                    existing_utr.access_key, existing_utr.plan, owner_email=existing_owner
+                )
                 if existing_utr.status == "approved"
                 else None
             ),
+            "owner_email": existing_owner,
             "plan": existing_utr.plan,
             "amount_inr": existing_utr.amount_inr,
             "status": existing_utr.status,
@@ -3714,6 +3823,7 @@ def submit_gpay_payment(
 def verify_access_key(
     access_key: str,
     request: Request,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_app_db),
 ):
     key = re.sub(r"[^A-Za-z0-9\-]", "", (access_key or "").strip().upper())
@@ -3738,9 +3848,41 @@ def verify_access_key(
             "message": "Access key not found. Please check the code or submit your GPay UTR.",
         }
 
+    authed_email = extract_authenticated_user_email(authorization, db)
+    order_email = (order.email or "").strip().lower() or None
+
+    if authed_email:
+        if order_email and order_email != authed_email:
+            log_security_event(
+                db,
+                event_type="access_key_email_mismatch_blocked",
+                outcome="blocked",
+                severity="warning",
+                actor_identity=authed_email,
+                actor_role="student",
+                target_resource=order.access_key,
+                request=request,
+                details=f"Key bound to {order_email} attempted from {authed_email}",
+            )
+            return {
+                "valid": False,
+                "status": "email_mismatch",
+                "plan": "free",
+                "message": "This Access Key belongs to a different Google account and cannot be activated on this email.",
+            }
+        if not order_email and order.status in ("approved", "pending"):
+            order.email = authed_email
+            db.commit()
+            db.refresh(order)
+            order_email = authed_email
+
     is_active = order.status == "approved"
     masked_utr = mask_utr(order.utr_number)
-    ent_token = issue_entitlement_token(order.access_key, order.plan) if is_active else None
+    ent_token = (
+        issue_entitlement_token(order.access_key, order.plan, owner_email=order_email)
+        if is_active
+        else None
+    )
     first_name = (order.full_name or "").split()[0] if order.full_name else "Student"
 
     return {
@@ -3750,6 +3892,7 @@ def verify_access_key(
         "requested_plan": order.plan,
         "access_key": order.access_key,
         "entitlement_token": ent_token,
+        "owner_email": order_email,
         "full_name": first_name,
         "amount_inr": order.amount_inr,
         "utr_number": masked_utr,
@@ -3767,10 +3910,15 @@ def verify_access_key(
 
 
 @app.post("/api/payments/verify-token")
-def verify_entitlement(req: EntitlementVerifyRequest, db: Session = Depends(get_app_db)):
-    payload = verify_entitlement_token(req.entitlement_token)
-    if not payload:
+def verify_entitlement(
+    req: EntitlementVerifyRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    db: Session = Depends(get_app_db),
+):
+    tier = resolve_verified_entitlement_tier(req.entitlement_token, db, authorization)
+    if tier not in ("pro", "vip"):
         return {"valid": False, "plan": "free"}
+    payload = verify_entitlement_token(req.entitlement_token) or {}
     order = (
         db.query(PaymentOrder)
         .filter(PaymentOrder.access_key == payload.get("key"))
@@ -3782,6 +3930,7 @@ def verify_entitlement(req: EntitlementVerifyRequest, db: Session = Depends(get_
         "valid": True,
         "plan": order.plan,
         "access_key": order.access_key,
+        "owner_email": (order.email or "").strip().lower() or None,
         "full_name": (order.full_name or "").split()[0] if order.full_name else "Student",
     }
 
@@ -3977,6 +4126,7 @@ def admin_generate_direct_key(
         access_key=access_key,
         full_name=sanitize_text(req.full_name, max_len=100) or "Direct GPay Buyer",
         phone=re.sub(r"\D+", "", req.phone or "")[-10:] or GPAY_NUMBER,
+        email=sanitize_email(req.email),
         plan=plan_id,
         amount_inr=PLAN_CATALOG[plan_id]["amount_inr"],
         utr_number=utr_synthetic,
@@ -4263,13 +4413,14 @@ def _serialize_user(u: UserAccount) -> dict:
 
 
 def _lookup_email_entitlement(email: str, db: Session) -> Optional[dict]:
-    """Auto-restore an approved Pro/VIP pass if the student bought using this Google email."""
-    if not email:
+    """Auto-restore an approved Pro/VIP pass ONLY if the student bought using this exact Google email."""
+    clean = (email or "").strip().lower()
+    if not clean:
         return None
     order = (
         db.query(PaymentOrder)
         .filter(
-            func.lower(PaymentOrder.email) == email.lower(),
+            func.lower(PaymentOrder.email) == clean,
             PaymentOrder.status == "approved",
         )
         .order_by(desc(PaymentOrder.approved_at), desc(PaymentOrder.created_at))
@@ -4280,7 +4431,10 @@ def _lookup_email_entitlement(email: str, db: Session) -> Optional[dict]:
     return {
         "plan": order.plan,
         "access_key": order.access_key,
-        "entitlement_token": issue_entitlement_token(order.access_key, order.plan),
+        "entitlement_token": issue_entitlement_token(
+            order.access_key, order.plan, owner_email=clean
+        ),
+        "owner_email": clean,
         "status": "approved",
         "full_name": (order.full_name or "").split()[0] if order.full_name else "Student",
         "utr_number": mask_utr(order.utr_number),

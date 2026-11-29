@@ -34,6 +34,7 @@ import {
   GPAY_NUMBER,
   PlanSession,
   escapeCSVCell,
+  getEntitlementHeaders,
   getStoredPlan,
   isProActive,
   openUpgradeModal,
@@ -175,9 +176,7 @@ export default function OptionFormBuilderPage() {
       } else {
         payload.rank = parseFloat(rank);
       }
-      const tok = overrideToken ?? getStoredPlan().entitlementToken;
-      const headers: Record<string, string> = {};
-      if (tok) headers["X-Entitlement-Token"] = tok;
+      const headers = getEntitlementHeaders(overrideToken);
       const res = await axios.post(`${API_BASE}/option-form/audit`, payload, {
         headers,
       });
@@ -205,11 +204,7 @@ export default function OptionFormBuilderPage() {
       } else {
         payload.rank = parseFloat(rank);
       }
-      const token = overrideToken ?? getStoredPlan().entitlementToken;
-      const headers: Record<string, string> = {};
-      if (token) {
-        headers["X-Entitlement-Token"] = token;
-      }
+      const headers = getEntitlementHeaders(overrideToken);
       const res = await axios.post(`${API_BASE}/option-form/generate`, payload, {
         headers,
       });
@@ -225,7 +220,7 @@ export default function OptionFormBuilderPage() {
       );
       setHasGenerated(true);
       if (nextChoices.length > 0) {
-        runAudit(nextChoices, token);
+        runAudit(nextChoices, overrideToken);
       }
     } catch (err: any) {
       showToast(
@@ -238,7 +233,7 @@ export default function OptionFormBuilderPage() {
     }
   };
 
-  // Automatically re-fetch full 30-60 choices & audit report the instant user unlocks Pro
+  // Automatically re-fetch full 30-60 choices & audit report on unlock, or re-lock on sign-out
   useEffect(() => {
     if (hasGenerated && proActive && planSession.entitlementToken) {
       if (serverLockedCount > 0) {
@@ -246,6 +241,8 @@ export default function OptionFormBuilderPage() {
       } else if (auditReport && !auditReport.is_pro) {
         runAudit(choices, planSession.entitlementToken);
       }
+    } else if (hasGenerated && !proActive && (choices.length > 10 || auditReport?.is_pro)) {
+      generateForm();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proActive, planSession.entitlementToken]);

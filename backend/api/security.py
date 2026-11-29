@@ -309,11 +309,16 @@ def verify_admin_token(token: str) -> Optional[dict]:
 
 
 def issue_entitlement_token(
-    access_key: str, plan: str, ttl_seconds: int = 86400 * 7
+    access_key: str,
+    plan: str,
+    owner_email: Optional[str] = None,
+    ttl_seconds: int = 86400 * 7,
 ) -> str:
-    return sign_token(
-        {"scope": "entitlement", "key": access_key, "plan": plan}, ttl_seconds
-    )
+    body = {"scope": "entitlement", "key": access_key, "plan": plan}
+    clean_owner = (owner_email or "").strip().lower()
+    if clean_owner:
+        body["email"] = clean_owner
+    return sign_token(body, ttl_seconds)
 
 
 def verify_entitlement_token(token: str) -> Optional[dict]:
@@ -342,6 +347,78 @@ def issue_user_token(
 
 def verify_user_token(token: str) -> Optional[dict]:
     return verify_signed_token(token, "user")
+
+
+def extract_authenticated_user_email(
+    authorization: Optional[str], db
+) -> Optional[str]:
+    """
+    If a valid, non-revoked Google user Bearer token is provided, return the
+    live-DB verified lowercase user email; otherwise return None.
+    """
+    if not authorization or not authorization.lower().startswith("bearer ") or db is None:
+        return None
+    payload = verify_user_token(authorization[7:].strip())
+    if not payload:
+        return None
+    try:
+        from .models import RevokedToken, UserAccount
+
+        jti = payload.get("jti")
+        if jti and db.query(RevokedToken.id).filter(RevokedToken.jti == jti).first() is not None:
+            return None
+        user = db.query(UserAccount).filter(UserAccount.id == payload.get("uid")).first()
+        if not user or not user.is_active:
+            return None
+        if int(payload.get("tv") or 0) != int(user.token_version or 1):
+            return None
+        return (user.email or "").strip().lower() or None
+    except Exception:
+        return None
+
+
+def resolve_verified_entitlement_tier(
+    token: Optional[str],
+    db,
+    authorization: Optional[str] = None,
+) -> str:
+    """
+    Server-side verification of paid Pro/VIP entitlement token against live DB status
+    WITH strict per-email isolation when a Google user is signed in.
+    """
+    if not token or db is None:
+        return "free"
+    payload = verify_entitlement_token(token)
+    if not payload:
+        return "free"
+    try:
+        from .models import PaymentOrder
+
+        order = (
+            db.query(PaymentOrder)
+            .filter(PaymentOrder.access_key == payload.get("key"))
+            .first()
+        )
+    except Exception:
+        return "free"
+    if not order or order.status != "approved":
+        return "free"
+
+    authed_email = extract_authenticated_user_email(authorization, db)
+    order_email = (order.email or "").strip().lower() or None
+    token_email = (payload.get("email") or "").strip().lower() or None
+
+    if authed_email:
+        # When signed in with Google, NEVER allow a token or order belonging to a different
+        # email (or an unbound guest token left over on a shared mobile browser) to grant Pro!
+        if order_email and order_email != authed_email:
+            return "free"
+        if token_email and token_email != authed_email:
+            return "free"
+        if not order_email and token_email != authed_email:
+            return "free"
+
+    return order.plan if order.plan in ("pro", "vip") else "free"
 
 
 # -----------------------------------------------------------------------------

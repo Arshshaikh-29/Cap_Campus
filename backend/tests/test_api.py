@@ -1952,3 +1952,234 @@ def test_zero_trust_hardening_and_advanced_india_tools(monkeypatch):
             db.commit()
         finally:
             db.close()
+
+
+
+def test_cross_email_pro_entitlement_isolation(monkeypatch):
+    import uuid
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import PaymentOrder, UserAccount
+    from backend.api.security import issue_entitlement_token, issue_user_token
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+
+    uid = uuid.uuid4().hex[:8]
+    email_a = f"pro_owner_{uid}@example.com"
+    email_b = f"second_mobile_{uid}@example.com"
+    key_a = f"CAP-PRO-{uuid.uuid4().hex[:12].upper()}"
+    key_unbound = f"CAP-PRO-{uuid.uuid4().hex[:12].upper()}"
+
+    db = AppSessionLocal()
+    user_a = UserAccount(
+        google_sub=f"sub_a_{uid}",
+        email=email_a,
+        full_name="Owner Alpha",
+        role="student",
+        is_active=True,
+        token_version=1,
+    )
+    user_b = UserAccount(
+        google_sub=f"sub_b_{uid}",
+        email=email_b,
+        full_name="Second Account Beta",
+        role="student",
+        is_active=True,
+        token_version=1,
+    )
+    order_a = PaymentOrder(
+        access_key=key_a,
+        full_name="Owner Alpha",
+        phone="9876543210",
+        email=email_a,
+        plan="pro",
+        amount_inr=199,
+        utr_number=f"ISOL{uuid.uuid4().hex[:8].upper()}",
+        status="approved",
+    )
+    order_unbound = PaymentOrder(
+        access_key=key_unbound,
+        full_name="Direct Key Buyer",
+        phone="9123456789",
+        email=None,
+        plan="pro",
+        amount_inr=199,
+        utr_number=f"UNBD{uuid.uuid4().hex[:8].upper()}",
+        status="approved",
+    )
+    db.add_all([user_a, user_b, order_a, order_unbound])
+    db.commit()
+    db.refresh(user_a)
+    db.refresh(user_b)
+    db.refresh(order_a)
+    db.refresh(order_unbound)
+    ua_id, ub_id = user_a.id, user_b.id
+    oa_id, ou_id = order_a.id, order_unbound.id
+    db.close()
+
+    try:
+        tok_user_a = issue_user_token(ua_id, email_a, role="student", token_version=1)
+        tok_user_b = issue_user_token(ub_id, email_b, role="student", token_version=1)
+        ent_tok_a = issue_entitlement_token(key_a, "pro", owner_email=email_a)
+        legacy_unbound_ent_tok = issue_entitlement_token(key_unbound, "pro")
+
+        # 1. /api/auth/me restores Pro ONLY for Email A, and returns entitlement=None for Email B
+        me_a = client.get(
+            "/api/auth/me", headers={"Authorization": f"Bearer {tok_user_a}"}
+        ).json()
+        assert me_a["entitlement"] is not None
+        assert me_a["entitlement"]["plan"] == "pro"
+        assert me_a["entitlement"]["owner_email"] == email_a
+
+        me_b = client.get(
+            "/api/auth/me", headers={"Authorization": f"Bearer {tok_user_b}"}
+        ).json()
+        assert me_b["entitlement"] is None
+
+        # 2. Email A gets full Pro access when using its own Pro token
+        opt_a = client.post(
+            "/api/option-form/generate",
+            headers={
+                "Authorization": f"Bearer {tok_user_a}",
+                "X-Entitlement-Token": ent_tok_a,
+            },
+            json={
+                "percentile": 95.5,
+                "category": "GOPENS",
+                "branches": ["Computer Engineering"],
+                "max_choices": 20,
+            },
+        ).json()
+        assert opt_a["is_pro"] is True
+        assert opt_a["tier"] == "pro"
+
+        # 3. CRITICAL: Email B sending Email A's stale Pro token (or legacy unbound token) gets tier='free'!
+        for leaked_tok in (ent_tok_a, legacy_unbound_ent_tok):
+            opt_b = client.post(
+                "/api/option-form/generate",
+                headers={
+                    "Authorization": f"Bearer {tok_user_b}",
+                    "X-Entitlement-Token": leaked_tok,
+                },
+                json={
+                    "percentile": 95.5,
+                    "category": "GOPENS",
+                    "branches": ["Computer Engineering"],
+                    "max_choices": 20,
+                },
+            ).json()
+            assert opt_b["is_pro"] is False
+            assert opt_b["tier"] == "free"
+
+            ind_b = client.post(
+                "/api/india/predict",
+                headers={
+                    "Authorization": f"Bearer {tok_user_b}",
+                    "X-Entitlement-Token": leaked_tok,
+                },
+                json={
+                    "exam": "JEE_MAIN",
+                    "input_mode": "percentile",
+                    "percentile": 98.0,
+                    "category": "OPEN",
+                },
+            ).json()
+            assert ind_b["is_pro"] is False
+            assert ind_b["tier"] == "free"
+
+            vt_b = client.post(
+                "/api/payments/verify-token",
+                headers={"Authorization": f"Bearer {tok_user_b}"},
+                json={"entitlement_token": leaked_tok},
+            ).json()
+            assert vt_b["valid"] is False
+
+        # 4. Email B cannot manually redeem Email A's Access Key via /api/payments/verify
+        redeem_b = client.get(
+            f"/api/payments/verify?access_key={key_a}",
+            headers={"Authorization": f"Bearer {tok_user_b}"},
+        ).json()
+        assert redeem_b["valid"] is False
+        assert redeem_b["status"] == "email_mismatch"
+
+        # 5. Claiming an unbound direct key while signed in as Email A binds it to Email A and blocks Email B
+        claim_a = client.get(
+            f"/api/payments/verify?access_key={key_unbound}",
+            headers={"Authorization": f"Bearer {tok_user_a}"},
+        ).json()
+        assert claim_a["valid"] is True
+        assert claim_a["owner_email"] == email_a
+
+        steal_b = client.get(
+            f"/api/payments/verify?access_key={key_unbound}",
+            headers={"Authorization": f"Bearer {tok_user_b}"},
+        ).json()
+        assert steal_b["valid"] is False
+        assert steal_b["status"] == "email_mismatch"
+    finally:
+        db = AppSessionLocal()
+        try:
+            db.query(PaymentOrder).filter(PaymentOrder.id.in_([oa_id, ou_id])).delete(
+                synchronize_session=False
+            )
+            db.query(UserAccount).filter(UserAccount.id.in_([ua_id, ub_id])).delete(
+                synchronize_session=False
+            )
+            db.commit()
+        finally:
+            db.close()
+
+
+def test_prediction_accuracy_mhtcet_and_josaa(monkeypatch):
+    from backend.api.all_india import (
+        NTA_JEE_MAIN_UNIQUE_CANDIDATES,
+        estimate_josaa_category_rank_from_crl,
+    )
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+
+    # 1. A 97.10%ile student (~Rank #12,300) must NEVER get 99.98%ile VJTI (#3012) or COEP (#6006) CS
+    res_97 = client.post(
+        "/api/predict",
+        json={
+            "category": "GOPENS",
+            "percentile": 97.10,
+            "branch": "Computer Engineering",
+        },
+    )
+    assert res_97.status_code == 200
+    preds_97 = res_97.json()["predictions"]
+    codes_97 = {p["college_code"] for p in preds_97}
+    assert "3012" not in codes_97
+    assert "6006" not in codes_97
+
+    # 2. Predictions are ordered Within Range -> Moderate -> Ambitious (not impossible dreams first)
+    band_idx = {"Historically Within Range": 0, "Moderate": 1, "Ambitious": 2}
+    observed_bands = [band_idx[p["prediction_category"]] for p in preds_97]
+    assert observed_bands == sorted(observed_bands)
+
+    # 3. Outside-University quota (GOPENO) must never match local-only Home-University (GOPENH) seats
+    res_o = client.post(
+        "/api/predict",
+        json={
+            "category": "GOPENO",
+            "percentile": 94.0,
+            "branch": "Computer Engineering",
+        },
+    ).json()
+    assert "GOPENH" not in res_o["categories_considered"]
+    assert all(p["basis_category"] != "GOPENH" for p in res_o["predictions"])
+
+    # 4. Rank Curve exposes 2026 scale consistently alongside 2025/2024/2023
+    rc = client.get("/api/rank-curve?percentile=95.0").json()
+    assert rc["latest_year"] == 2026
+    assert "2026" in rc["pool_sizes"]
+    assert "rank_2026" in rc["curve"][0]
+    assert "rank_2026" in rc["marks_table"][0]
+    assert rc["marks_table"][0]["rank_2026"] > rc["marks_table"][0]["rank_2025"]
+
+    # 5. All-India JEE Main unique appeared pool & piecewise NTA category rank accuracy
+    assert NTA_JEE_MAIN_UNIQUE_CANDIDATES == 1_475_103
+    sc_at_15k = estimate_josaa_category_rank_from_crl(15_000, "SC")
+    st_at_15k = estimate_josaa_category_rank_from_crl(15_000, "ST")
+    assert 420 <= sc_at_15k <= 560
+    assert 140 <= st_at_15k <= 200

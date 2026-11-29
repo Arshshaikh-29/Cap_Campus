@@ -228,7 +228,7 @@ export default function RankCalculatorPage() {
             {mode === "rank" && (
               <div className="space-y-2.5">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                  State Merit Rank (2025 CAP Scale)
+                  State Merit Rank (2026 CAP Scale)
                 </label>
                 <div className="relative">
                   <input
@@ -277,7 +277,7 @@ export default function RankCalculatorPage() {
               <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
-                    2025 CAP State Merit Rank
+                    {data?.latest_year || 2026} CAP State Merit Rank
                   </div>
                   <div className="text-4xl sm:text-5xl font-extrabold font-mono tabular-nums mt-1 text-white">
                     {loading || !est
@@ -285,7 +285,7 @@ export default function RankCalculatorPage() {
                       : `#${Number(estRank).toLocaleString()}`}
                   </div>
                   <div className="text-xs text-slate-400 mt-2">
-                    Out of ~3.19 lakh Maharashtra PCM merit candidates
+                    Out of ~4.24 lakh Maharashtra PCM merit candidates
                   </div>
                 </div>
                 <div className="bg-white/[0.05] border border-white/10 rounded-2xl p-4 space-y-2">
@@ -304,7 +304,7 @@ export default function RankCalculatorPage() {
                     </div>
                   )}
                   <div className="pt-2 border-t border-white/10 grid grid-cols-3 gap-2 text-center">
-                    {["2023", "2024", "2025"].map((yr) => (
+                    {["2024", "2025", "2026"].map((yr) => (
                       <div key={yr} className="bg-white/[0.04] rounded-lg p-2">
                         <div className="text-[10px] text-slate-400 font-bold">
                           CAP {yr}
@@ -329,11 +329,10 @@ export default function RankCalculatorPage() {
                 <div>
                   <h3 className="text-sm font-bold text-[#172554] flex items-center gap-2">
                     <TrendingUp size={16} className="text-electric-blue" />{" "}
-                    Percentile vs State Merit Rank Curve (2023–2025)
+                    Percentile vs State Merit Rank Curve (2024–2026)
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Notice how the same percentile corresponds to a higher rank
-                    number each year as applicants grew.
+                    Same percentile maps to a larger rank number each year as PCM test-takers grew.
                   </p>
                 </div>
               </div>
@@ -357,27 +356,27 @@ export default function RankCalculatorPage() {
                       <Tooltip
                         formatter={(val: any, name: any) => [
                           `#${Number(val).toLocaleString()}`,
-                          name === "rank_2025"
+                          name === "rank_2026"
+                            ? "2026 Rank"
+                            : name === "rank_2025"
                             ? "2025 Rank"
-                            : name === "rank_2024"
-                            ? "2024 Rank"
-                            : "2023 Rank",
+                            : "2024 Rank",
                         ]}
                         labelFormatter={(l) => `Percentile: ${l} %ile`}
                       />
                       <Area
                         type="monotone"
-                        dataKey="rank_2025"
+                        dataKey="rank_2026"
                         stroke="#4F46E5"
                         fill="#4F46E5"
-                        fillOpacity={0.12}
+                        fillOpacity={0.14}
                         strokeWidth={2.5}
                       />
                       <Area
                         type="monotone"
-                        dataKey="rank_2024"
-                        stroke="#14B8A6"
-                        fill="#14B8A6"
+                        dataKey="rank_2025"
+                        stroke="#64748B"
+                        fill="#64748B"
                         fillOpacity={0.07}
                         strokeWidth={1.8}
                       />
@@ -395,11 +394,10 @@ export default function RankCalculatorPage() {
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
               <div>
                 <h2 className="text-lg font-bold text-[#172554]">
-                  MHT-CET PCM Marks vs Percentile vs 2025 State Merit Rank Table
+                  MHT-CET PCM Marks vs Percentile vs 2026 State Merit Rank
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Quick benchmark chart for moderate difficulty shifts (actual
-                  normalization varies slightly by shift).
+                  Benchmark chart for moderate difficulty shifts (actual normalization varies by shift).
                 </p>
               </div>
               <Link
@@ -422,7 +420,7 @@ export default function RankCalculatorPage() {
                     {Number(row.percentile).toFixed(1)}%
                   </div>
                   <div className="text-[11px] font-mono font-semibold text-electric-blue">
-                    #{Number(row.rank_2025).toLocaleString()}
+                    #{Number(row.rank_2026 ?? row.rank_2025).toLocaleString()}
                   </div>
                 </div>
               ))}

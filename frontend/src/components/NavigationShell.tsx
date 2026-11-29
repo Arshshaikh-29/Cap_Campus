@@ -316,14 +316,26 @@ export default function NavigationShell({
         }
         if (res.data?.entitlement?.entitlement_token) {
           const ent = res.data.entitlement;
+          const ownerEmail = (
+            ent.owner_email ||
+            res.data?.user?.email ||
+            curAuth.user.email ||
+            ""
+          )
+            .trim()
+            .toLowerCase();
           saveStoredPlan({
             plan: ent.plan,
             accessKey: ent.access_key,
             entitlementToken: ent.entitlement_token,
+            ownerEmail,
             fullName: ent.full_name,
             status: "approved",
             utrNumber: ent.utr_number,
           });
+        } else {
+          // Signed-in Google user does not own an approved Pro/VIP pass — purge any stale local pass
+          clearStoredPlan();
         }
       } catch (err: any) {
         if (err?.response?.status === 401) {
@@ -335,17 +347,37 @@ export default function NavigationShell({
 
     const verifyStoredEntitlement = async () => {
       const current = getStoredPlan();
+      const activeAuth = getStoredAuth();
       if (current.plan === "pro" || current.plan === "vip") {
         if (!current.entitlementToken || !current.entitlementToken.startsWith("v1.")) {
           clearStoredPlan();
           return;
         }
+        // If signed in with Google and local plan lacks matching ownerEmail, skip until /auth/me resolves
+        if (
+          activeAuth?.user?.email &&
+          (!current.ownerEmail ||
+            current.ownerEmail.trim().toLowerCase() !==
+              activeAuth.user.email.trim().toLowerCase())
+        ) {
+          return;
+        }
         try {
-          const res = await axios.post(`${API_BASE}/payments/verify-token`, {
-            entitlement_token: current.entitlementToken,
-          });
+          const headers: Record<string, string> = {};
+          if (activeAuth?.token) {
+            headers["Authorization"] = `Bearer ${activeAuth.token}`;
+          }
+          const res = await axios.post(
+            `${API_BASE}/payments/verify-token`,
+            {
+              entitlement_token: current.entitlementToken,
+            },
+            { headers }
+          );
           if (!res.data?.valid) {
             clearStoredPlan();
+          } else if (res.data?.owner_email && current.ownerEmail !== res.data.owner_email) {
+            saveStoredPlan({ ...current, ownerEmail: res.data.owner_email });
           }
         } catch {
           // keep current signed session if backend temporarily unavailable

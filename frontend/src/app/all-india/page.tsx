@@ -36,6 +36,7 @@ import {
   GPAY_NUMBER,
   PlanSession,
   escapeCSVCell,
+  getEntitlementHeaders,
   getStoredPlan,
   isProActive,
   openUpgradeModal,
@@ -205,7 +206,7 @@ export default function AllIndiaHubPage() {
     const p = parseFloat(percentile);
     if (isNaN(p) || p <= 0 || p > 100) return null;
     if (p >= 99.9994) return 1;
-    return Math.max(1, Math.round(((100 - p) / 100) * 1538468));
+    return Math.max(1, Math.round(((100 - p) / 100) * 1475103));
   }, [exam, inputMode, percentile]);
 
   const switchExam = (nextExam: "JEE_MAIN" | "JEE_ADVANCED") => {
@@ -264,9 +265,7 @@ export default function AllIndiaHubPage() {
     setAuditingChoices(true);
     try {
       const base = buildPayload();
-      const tok = tokenOverride ?? getStoredPlan().entitlementToken;
-      const headers: Record<string, string> = {};
-      if (tok) headers["X-Entitlement-Token"] = tok;
+      const headers = getEntitlementHeaders(tokenOverride);
       const res = await axios.post(
         `${API_BASE}/india/audit-choices`,
         {
@@ -301,9 +300,7 @@ export default function AllIndiaHubPage() {
     setLoading(true);
     setJosaaAudit(null);
     try {
-      const tok = tokenOverride ?? getStoredPlan().entitlementToken;
-      const headers: Record<string, string> = {};
-      if (tok) headers["X-Entitlement-Token"] = tok;
+      const headers = getEntitlementHeaders(tokenOverride);
 
       const [predRes, choiceRes] = await Promise.all([
         axios.post(`${API_BASE}/india/predict`, payload, { headers }),
@@ -320,7 +317,7 @@ export default function AllIndiaHubPage() {
       setChoiceTotalGenerated(Number(choiceRes.data?.total_generated || nextChoices.length));
       setBandFilter("All");
       if (nextChoices.length > 0) {
-        runJosaaChoiceAudit(nextChoices, tok);
+        runJosaaChoiceAudit(nextChoices, tokenOverride);
       }
     } catch (err: any) {
       setError(
@@ -343,9 +340,7 @@ export default function AllIndiaHubPage() {
     }
     setDropsLoading(true);
     try {
-      const tok = tokenOverride ?? getStoredPlan().entitlementToken;
-      const headers: Record<string, string> = {};
-      if (tok) headers["X-Entitlement-Token"] = tok;
+      const headers = getEntitlementHeaders(tokenOverride);
       const res = await axios.post(`${API_BASE}/india/round-drops`, payload, {
         headers,
       });
@@ -367,6 +362,13 @@ export default function AllIndiaHubPage() {
       }
       if (dropsData && !dropsData.is_pro) {
         runDropRadar(planSession.entitlementToken);
+      }
+    } else if (!proActive) {
+      if (predData?.is_pro) {
+        runAllIndiaSearch();
+      }
+      if (dropsData?.is_pro) {
+        runDropRadar();
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -43,6 +43,7 @@ import {
 } from "@/components/NavigationShell";
 import {
   PlanSession,
+  clearStoredPlan,
   getStoredPlan,
   isProActive,
   openUpgradeModal,
@@ -150,14 +151,25 @@ export default function GoogleLoginPortalPage() {
           }
           if (res.data?.entitlement?.entitlement_token) {
             const ent = res.data.entitlement;
+            const ownerEmail = (
+              ent.owner_email ||
+              res.data?.user?.email ||
+              existing.user.email ||
+              ""
+            )
+              .trim()
+              .toLowerCase();
             saveStoredPlan({
               plan: ent.plan,
               accessKey: ent.access_key,
               entitlementToken: ent.entitlement_token,
+              ownerEmail,
               fullName: ent.full_name,
               status: "approved",
               utrNumber: ent.utr_number,
             });
+          } else {
+            clearStoredPlan();
           }
         })
         .catch((err) => {
@@ -228,6 +240,9 @@ export default function GoogleLoginPortalPage() {
           plan: entitlement.plan,
           accessKey: entitlement.access_key,
           entitlementToken: entitlement.entitlement_token,
+          ownerEmail: (entitlement.owner_email || user.email || "")
+            .trim()
+            .toLowerCase(),
           fullName: entitlement.full_name,
           status: "approved",
           utrNumber: entitlement.utr_number,
@@ -236,6 +251,7 @@ export default function GoogleLoginPortalPage() {
         setStatusMsg(msg);
         showToast("Welcome back!", "success", msg);
       } else {
+        clearStoredPlan();
         const msg = `Welcome, ${user.full_name}! Cloud shortlist sync is active.`;
         setStatusMsg(msg);
         showToast("Signed in successfully", "success", msg);

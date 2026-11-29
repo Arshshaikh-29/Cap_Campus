@@ -7,6 +7,7 @@ export interface PlanSession {
   plan: PlanTier;
   accessKey?: string;
   entitlementToken?: string;
+  ownerEmail?: string | null;
   fullName?: string;
   status?: "pending" | "approved" | "rejected";
   requestedPlan?: "pro" | "vip";
@@ -72,6 +73,31 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
 };
 
 const STORAGE_KEY = "cap_compass_plan_session";
+const GOOGLE_AUTH_STORAGE_KEY = "cap_compass_google_auth_v1";
+
+function readSignedInGoogleContext(): { token?: string; email?: string } | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(GOOGLE_AUTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed.token === "string" &&
+      parsed.token.startsWith("v1.") &&
+      parsed.user &&
+      typeof parsed.user.email === "string"
+    ) {
+      return {
+        token: parsed.token,
+        email: parsed.user.email.trim().toLowerCase(),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 export function getStoredPlan(): PlanSession {
   if (typeof window === "undefined") return { plan: "free" };
@@ -91,7 +117,13 @@ export function getStoredPlan(): PlanSession {
 export function saveStoredPlan(session: PlanSession) {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+    const normalized: PlanSession = {
+      ...session,
+      ownerEmail: session.ownerEmail
+        ? session.ownerEmail.trim().toLowerCase()
+        : undefined,
+    };
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
     window.dispatchEvent(new Event("cap_plan_updated"));
   } catch {
     // ignore storage errors
@@ -103,12 +135,41 @@ export function clearStoredPlan() {
 }
 
 export function isProActive(session: PlanSession | null | undefined): boolean {
-  return Boolean(
+  const hasSignedToken = Boolean(
     session &&
       (session.plan === "pro" || session.plan === "vip") &&
       typeof session.entitlementToken === "string" &&
       session.entitlementToken.startsWith("v1.")
   );
+  if (!hasSignedToken || !session) return false;
+
+  // Strict per-email isolation: if a Google account is signed in on this device,
+  // Pro is active ONLY when the plan session is explicitly bound to that exact email!
+  const signedIn = readSignedInGoogleContext();
+  if (signedIn?.email) {
+    const owner = (session.ownerEmail || "").trim().toLowerCase();
+    return Boolean(owner && owner === signedIn.email);
+  }
+  return true;
+}
+
+export function getEntitlementHeaders(
+  tokenOverride?: string
+): Record<string, string> {
+  const headers: Record<string, string> = {};
+  const signedIn = readSignedInGoogleContext();
+  if (signedIn?.token) {
+    headers["Authorization"] = `Bearer ${signedIn.token}`;
+  }
+  if (tokenOverride && tokenOverride.startsWith("v1.")) {
+    headers["X-Entitlement-Token"] = tokenOverride;
+    return headers;
+  }
+  const stored = getStoredPlan();
+  if (isProActive(stored) && stored.entitlementToken) {
+    headers["X-Entitlement-Token"] = stored.entitlementToken;
+  }
+  return headers;
 }
 
 /**

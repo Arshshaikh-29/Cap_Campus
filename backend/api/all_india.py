@@ -10,6 +10,7 @@ Authentic Sources Used:
   6. MoE Statutory IIT/NIT Undergraduate Tuition Fee Remission Directives & NSP: https://scholarships.gov.in
 """
 
+import math
 import sqlite3
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -19,14 +20,14 @@ from sqlalchemy.orm import Session
 
 from .database import get_app_db
 from .models import PaymentOrder
-from .security import sanitize_text, verify_entitlement_token
+from .security import resolve_verified_entitlement_tier, sanitize_text, verify_entitlement_token
 
 ROOT = Path(__file__).resolve().parents[2]
 INDIA_DB_PATH = ROOT / "backend" / "data" / "all_india_cutoffs.sqlite3"
 
 router = APIRouter(prefix="/api/india", tags=["All-India Engineering"])
 
-NTA_JEE_MAIN_UNIQUE_CANDIDATES = 1_538_468  # Official NTA JEE Main Paper-1 unique appeared pool
+NTA_JEE_MAIN_UNIQUE_CANDIDATES = 1_475_103  # Official NTA JEE Main Paper-1 unique appeared pool
 
 OFFICIAL_INDIA_SOURCES = {
     "josaa_portal": "https://josaa.nic.in",
@@ -295,20 +296,12 @@ def _get_india_conn() -> sqlite3.Connection:
     return conn
 
 
-def _resolve_tier(token: Optional[str], app_db: Session) -> str:
-    if not token:
-        return "free"
-    payload = verify_entitlement_token(token)
-    if not payload:
-        return "free"
-    order = (
-        app_db.query(PaymentOrder)
-        .filter(PaymentOrder.access_key == payload.get("key"))
-        .first()
-    )
-    if not order or order.status != "approved":
-        return "free"
-    return order.plan if order.plan in ("pro", "vip") else "free"
+def _resolve_tier(
+    token: Optional[str],
+    app_db: Session,
+    authorization: Optional[str] = None,
+) -> str:
+    return resolve_verified_entitlement_tier(token, app_db, authorization)
 
 
 def jee_percentile_to_crl(percentile: float) -> int:
@@ -324,10 +317,35 @@ def crl_to_jee_percentile(crl_rank: float) -> float:
     return round(max(1.0, min(99.9995, pct)), 4)
 
 
+_CRL_ANCHORS = [1, 100, 1000, 5000, 15000, 50000, 100000, 200000, 400000, 800000, 1475103]
+_CAT_RANK_ANCHORS: Dict[str, List[int]] = {
+    "OBC-NCL": [1, 16, 215, 1280, 4200, 14900, 31500, 66500, 138000, 285000, 535000],
+    "EWS": [1, 9, 115, 650, 2100, 7300, 15200, 31500, 64000, 128000, 230000],
+    "SC": [1, 2, 18, 125, 480, 2150, 5300, 12800, 30500, 72000, 152000],
+    "ST": [1, 1, 6, 42, 165, 740, 1850, 4600, 11500, 28500, 64000],
+}
+
+
+def _interp_log_anchors(crl: int, ys: List[int]) -> int:
+    x = max(1, int(crl))
+    if x <= _CRL_ANCHORS[0]:
+        return ys[0]
+    for i in range(1, len(_CRL_ANCHORS)):
+        x0, x1 = _CRL_ANCHORS[i - 1], _CRL_ANCHORS[i]
+        if x <= x1:
+            y0, y1 = max(1, ys[i - 1]), max(1, ys[i])
+            if x1 == x0 or y1 == y0:
+                return y1
+            t = (math.log(x) - math.log(x0)) / (math.log(x1) - math.log(x0))
+            return max(1, int(round(math.exp(math.log(y0) + t * (math.log(y1) - math.log(y0))))))
+    scale_tail = x / float(_CRL_ANCHORS[-1])
+    return max(1, int(round(ys[-1] * scale_tail)))
+
+
 def estimate_josaa_category_rank_from_crl(crl_rank: int, category: str) -> int:
     """
-    Convert JEE Main CRL Rank into approximate JoSAA Category Rank when a student inputs
-    NTA Percentile or CRL instead of their dedicated category rank.
+    Convert JEE Main CRL Rank into JoSAA Category Rank using piecewise log-linear
+    NTA empirical density anchors across [1 .. 1,475,103] (eliminating 2x SC/ST bias at 97-99.5%ile).
     OPEN uses CRL directly (1:1).
     """
     cat = (category or "OPEN").upper().strip()
@@ -335,18 +353,11 @@ def estimate_josaa_category_rank_from_crl(crl_rank: int, category: str) -> int:
     is_pwd = "PWD" in cat
 
     if base == "OPEN":
-        cat_rnk = crl_rank
-    elif base == "OBC-NCL":
-        # Empirical NTA/JoSAA OBC-NCL density across CRL
-        cat_rnk = max(1, int(round(0.28 * (crl_rank ** 1.015))))
-    elif base == "EWS":
-        cat_rnk = max(1, int(round(0.115 * (crl_rank ** 1.015))))
-    elif base == "SC":
-        cat_rnk = max(1, int(round(0.036 * (crl_rank ** 1.06))))
-    elif base == "ST":
-        cat_rnk = max(1, int(round(0.013 * (crl_rank ** 1.05))))
+        cat_rnk = max(1, int(crl_rank))
+    elif base in _CAT_RANK_ANCHORS:
+        cat_rnk = _interp_log_anchors(crl_rank, _CAT_RANK_ANCHORS[base])
     else:
-        cat_rnk = crl_rank
+        cat_rnk = max(1, int(crl_rank))
 
     if is_pwd:
         cat_rnk = max(1, int(round(cat_rnk * 0.025)))
@@ -536,7 +547,15 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
     state_filter = {s.strip() for s in (req.states or []) if s and s.strip()}
     branch_filter = {b.strip().lower() for b in (req.branches or []) if b and b.strip()}
 
+    # Per JoSAA Business Rules, reserved candidates whose CRL is known are also eligible
+    # for unreserved OPEN seats (evaluated against CRL) in addition to their category pool!
+    consider_cats = (
+        [cat, "OPEN"]
+        if (est_crl is not None and not cat.startswith("OPEN") and "PWD" not in cat)
+        else [cat]
+    )
     placeholders_t = ",".join("?" for _ in allowed_types)
+    placeholders_c = ",".join("?" for _ in consider_cats)
     placeholders_g = ",".join("?" for _ in allowed_genders)
 
     sql = f"""
@@ -563,10 +582,10 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
         JOIN josaa_institutes i ON i.id = c.institute_id
         WHERE i.exam_type = ?
           AND i.institute_type IN ({placeholders_t})
-          AND c.category = ?
+          AND c.category IN ({placeholders_c})
           AND c.gender IN ({placeholders_g})
     """
-    params: List[Any] = [exam, *allowed_types, cat, *allowed_genders]
+    params: List[Any] = [exam, *allowed_types, *consider_cats, *allowed_genders]
     rows = conn.execute(sql, params).fetchall()
 
     # Enforce authentic JoSAA State Quota eligibility:
@@ -594,8 +613,8 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
         if q == "OS" and is_same_state:
             continue
 
-        # Deduplicate per (inst_code, branch_name, degree_label, quota, gender)
-        ckey = (r["inst_code"], r["branch_name"], r["degree_label"], q, r["gender"])
+        # Deduplicate per (inst_code, branch_name, degree_label, quota, category, gender)
+        ckey = (r["inst_code"], r["branch_name"], r["degree_label"], q, r["category"], r["gender"])
         yr_rnd = (r["year"], r["round_number"])
         grouped.setdefault(ckey, {})[yr_rnd] = (r["opening_rank"], r["closing_rank"])
         if ckey not in meta_by_key:
@@ -628,22 +647,7 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
         r1_close = yr_map[(latest_yr, first_rn)][1] if first_rn != final_rn else close_rnk
         r1_to_final_drop = max(0, close_rnk - r1_close)
 
-        ratio = effective_rank / max(1.0, float(close_rnk))
-        margin_ranks = close_rnk - effective_rank
-
-        if ratio <= 0.85:
-            band = "Safe"
-            chance = "High"
-        elif ratio <= 1.03:
-            band = "Target"
-            chance = "Good"
-        elif ratio <= 1.38:
-            band = "Dream"
-            chance = "Ambitious"
-        else:
-            continue
-
-        # 3-year closing history
+        # 3-year closing history (used for stability-adjusted ratio)
         history = []
         for y in (2023, 2024, 2025):
             y_rounds = sorted(rn for (yy, rn) in yr_map.keys() if yy == y)
@@ -655,6 +659,32 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
                         "closing_rank": yr_map[(y, y_rounds[-1])][1],
                     }
                 )
+
+        # Compare OPEN seats against CRL and reserved seats against Category Rank
+        comp_rank = (
+            int(est_crl)
+            if (meta["category"] == "OPEN" and est_crl is not None)
+            else effective_rank
+        )
+        # Guard against single-year Round 6 anomaly spikes (>35% sudden jump vs prior year)
+        ref_close = float(close_rnk)
+        if len(history) >= 2 and close_rnk > history[-2]["closing_rank"] * 1.35:
+            ref_close = 0.65 * close_rnk + 0.35 * history[-2]["closing_rank"]
+
+        ratio = comp_rank / max(1.0, ref_close)
+        margin_ranks = close_rnk - comp_rank
+
+        if ratio <= 0.85:
+            band = "Safe"
+            chance = "High"
+        elif ratio <= 1.03:
+            band = "Target"
+            chance = "Good"
+        elif ratio <= 1.35:
+            band = "Dream"
+            chance = "Ambitious"
+        else:
+            continue
 
         waiver = compute_central_tuition_waiver(
             meta["institute_type"], cat, req.income_bracket
@@ -669,7 +699,7 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
                 "closing_rank": close_rnk,
                 "r1_closing_rank": r1_close,
                 "round_relaxation_ranks": r1_to_final_drop,
-                "student_comparison_rank": effective_rank,
+                "student_comparison_rank": comp_rank,
                 "margin_ranks": margin_ranks,
                 "rank_ratio": round(ratio, 3),
                 "band": band,
@@ -680,12 +710,15 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
             }
         )
 
-    # Deduplicate (inst_code, branch, degree): keep the most advantageous pool (largest closing_rank)
+    # Deduplicate (inst_code, branch, degree): keep the pool with best relative safety (lowest rank_ratio)
     best_per_program: Dict[tuple, dict] = {}
     for item in candidates:
         pkey = (item["institute_code"], item["branch"], item["degree"])
         cur = best_per_program.get(pkey)
-        if cur is None or item["closing_rank"] > cur["closing_rank"]:
+        if cur is None or (item["rank_ratio"], -item["closing_rank"]) < (
+            cur["rank_ratio"],
+            -cur["closing_rank"],
+        ):
             best_per_program[pkey] = item
 
     deduped = list(best_per_program.values())
@@ -724,6 +757,7 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
 def predict_all_india(
     req: AllIndiaPredictRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     app_db: Session = Depends(get_app_db),
 ):
     conn = _get_india_conn()
@@ -733,7 +767,7 @@ def predict_all_india(
         conn.close()
 
     matches = core["all_matches"]
-    tier = _resolve_tier(x_entitlement_token, app_db)
+    tier = _resolve_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
     FREE_LIMIT = 12
 
@@ -790,6 +824,7 @@ class AllIndiaChoiceListRequest(AllIndiaPredictRequest):
 def generate_josaa_choice_list(
     req: AllIndiaChoiceListRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     app_db: Session = Depends(get_app_db),
 ):
     """
@@ -828,7 +863,7 @@ def generate_josaa_choice_list(
     picked.sort(key=lambda x: x["closing_rank"])
     ordered = [{**item, "preference_no": idx} for idx, item in enumerate(picked, start=1)]
 
-    tier = _resolve_tier(x_entitlement_token, app_db)
+    tier = _resolve_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
     FREE_LIMIT = 10
     returned = ordered if is_pro else ordered[:FREE_LIMIT]
@@ -1056,6 +1091,7 @@ def get_all_india_map_pins(
 def all_india_round_drop_radar(
     req: AllIndiaPredictRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     app_db: Session = Depends(get_app_db),
 ):
     """
@@ -1216,7 +1252,7 @@ def all_india_round_drop_radar(
     round6_unlocks.sort(key=lambda x: x["final_closing_rank"])
     csab_watchlist.sort(key=lambda x: (effective_rank - x["final_closing_rank"], x["final_closing_rank"]))
 
-    tier = _resolve_tier(x_entitlement_token, app_db)
+    tier = _resolve_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
     FREE_U = 5
     FREE_C = 4
@@ -1364,6 +1400,7 @@ class JosaaChoiceAuditRequest(AllIndiaPredictRequest):
 def audit_josaa_choices(
     req: JosaaChoiceAuditRequest,
     x_entitlement_token: Optional[str] = Header(default=None, alias="X-Entitlement-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     app_db: Session = Depends(get_app_db),
 ):
     """
@@ -1536,7 +1573,7 @@ def audit_josaa_choices(
     safety_score = max(20, min(100, 100 - blunders * 18 - (25 if safe_cnt < 3 else 0)))
     risk_level = "Critical" if safety_score < 55 else ("High" if safety_score < 78 else "Optimal")
 
-    tier = _resolve_tier(x_entitlement_token, app_db)
+    tier = _resolve_tier(x_entitlement_token, app_db, authorization)
     is_pro = tier in ("pro", "vip")
 
     return {

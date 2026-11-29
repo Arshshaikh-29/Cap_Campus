@@ -36,6 +36,7 @@ import {
   GPAY_NUMBER,
   PlanSession,
   escapeCSVCell,
+  getEntitlementHeaders,
   getStoredPlan,
   isProActive,
   openUpgradeModal,
@@ -117,9 +118,7 @@ export default function ROIBudgetFinderPage() {
 
     setLoading(true);
     try {
-      const headers: Record<string, string> = {};
-      const tok = tokenOverride ?? getStoredPlan().entitlementToken;
-      if (tok) headers["X-Entitlement-Token"] = tok;
+      const headers = getEntitlementHeaders(tokenOverride);
       const res = await axios.post(`${API_BASE}/roi-finder`, payload, { headers });
       setData(res.data);
     } catch (err: any) {
@@ -148,6 +147,8 @@ export default function ROIBudgetFinderPage() {
   useEffect(() => {
     if (data && proActive && !data.is_pro) {
       runFinder(planSession.entitlementToken);
+    } else if (data && !proActive && data.is_pro) {
+      runFinder();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proActive]);

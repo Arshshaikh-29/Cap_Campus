@@ -32,6 +32,7 @@ import {
   GPAY_NUMBER,
   PlanSession,
   escapeCSVCell,
+  getEntitlementHeaders,
   getStoredPlan,
   isProActive,
   openUpgradeModal,
@@ -146,9 +147,7 @@ export default function QuotaOptimizerPage() {
 
     setLoading(true);
     try {
-      const headers: Record<string, string> = {};
-      const tok = tokenOverride ?? getStoredPlan().entitlementToken;
-      if (tok) headers["X-Entitlement-Token"] = tok;
+      const headers = getEntitlementHeaders(tokenOverride);
       const res = await axios.post(`${API_BASE}/quota-optimizer`, payload, {
         headers,
       });
@@ -180,6 +179,8 @@ export default function QuotaOptimizerPage() {
   useEffect(() => {
     if (data && proActive && !data.is_pro) {
       runOptimizer(planSession.entitlementToken);
+    } else if (data && !proActive && data.is_pro) {
+      runOptimizer();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [proActive]);

@@ -136,15 +136,22 @@ export default function UpgradeModal({
 
     const current = getStoredPlan();
     setSession(current);
-    if (current.accessKey) {
+    const auth = getStoredAuth();
+    const signedInEmail = auth?.user?.email?.trim().toLowerCase();
+    const currentOwner = current.ownerEmail?.trim().toLowerCase();
+    if (
+      current.accessKey &&
+      (!signedInEmail || (currentOwner && currentOwner === signedInEmail))
+    ) {
       setKeyInput(current.accessKey);
+    } else {
+      setKeyInput("");
     }
 
     // Pre-fill student name & Gmail automatically if signed in with Google!
-    const auth = getStoredAuth();
     if (auth?.user) {
       if (!fullName && auth.user.full_name) setFullName(auth.user.full_name);
-      if (!email && auth.user.email) setEmail(auth.user.email);
+      if (auth.user.email) setEmail(auth.user.email);
     }
 
     if (isProActive(current)) {
@@ -199,14 +206,19 @@ export default function UpgradeModal({
       }
 
       // Step 1: Create server-verified order (price strictly locked on server)
+      const activeAuth = getStoredAuth();
+      const authHeaders: Record<string, string> = activeAuth?.token
+        ? { Authorization: `Bearer ${activeAuth.token}` }
+        : {};
       const orderRes = await axios.post(
         `${API_BASE}/payments/razorpay/create-order`,
         {
           plan: selectedPlan,
           full_name: fullName,
           phone,
-          email: email || null,
-        }
+          email: activeAuth?.user?.email || email || null,
+        },
+        { headers: authHeaders }
       );
       const ord = orderRes.data;
 
@@ -220,7 +232,7 @@ export default function UpgradeModal({
         order_id: ord.razorpay_order_id,
         prefill: {
           name: fullName.trim(),
-          email: email.trim() || undefined,
+          email: (activeAuth?.user?.email || email).trim() || undefined,
           contact: phone.replace(/\D+/g, "").slice(-10),
         },
         theme: {
@@ -238,18 +250,32 @@ export default function UpgradeModal({
         }) => {
           // Step 3: Verify HMAC-SHA256 signature on server -> Instant Auto-Unlock!
           try {
-            const vRes = await axios.post(`${API_BASE}/payments/razorpay/verify`, {
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            });
+            const vRes = await axios.post(
+              `${API_BASE}/payments/razorpay/verify`,
+              {
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              },
+              { headers: authHeaders }
+            );
             const vData = vRes.data;
             if (vData.verified && vData.entitlement_token) {
+              const ownerEmail =
+                (
+                  vData.owner_email ||
+                  activeAuth?.user?.email ||
+                  email ||
+                  ""
+                )
+                  .trim()
+                  .toLowerCase() || undefined;
               const nextSession: PlanSession = {
                 plan: vData.plan,
                 requestedPlan: vData.plan,
                 accessKey: vData.access_key,
                 entitlementToken: vData.entitlement_token,
+                ownerEmail,
                 fullName: vData.full_name || fullName,
                 status: "approved",
                 utrNumber: vData.payment_id,
@@ -301,13 +327,21 @@ export default function UpgradeModal({
     setErrorMsg("");
     setSubmitting(true);
     try {
-      const res = await axios.post(`${API_BASE}/payments/submit`, {
-        full_name: fullName,
-        phone,
-        email: email || null,
-        plan: selectedPlan,
-        utr_number: utrNumber,
-      });
+      const activeAuth = getStoredAuth();
+      const authHeaders: Record<string, string> = activeAuth?.token
+        ? { Authorization: `Bearer ${activeAuth.token}` }
+        : {};
+      const res = await axios.post(
+        `${API_BASE}/payments/submit`,
+        {
+          full_name: fullName,
+          phone,
+          email: activeAuth?.user?.email || email || null,
+          plan: selectedPlan,
+          utr_number: utrNumber,
+        },
+        { headers: authHeaders }
+      );
       const data = res.data;
       setReceipt({
         access_key: data.access_key,
@@ -321,11 +355,16 @@ export default function UpgradeModal({
 
       const isApprovedWithToken =
         data.status === "approved" && Boolean(data.entitlement_token);
+      const ownerEmail =
+        (data.owner_email || activeAuth?.user?.email || email || "")
+          .trim()
+          .toLowerCase() || undefined;
       const nextSession: PlanSession = {
         plan: isApprovedWithToken ? data.plan : "free",
         requestedPlan: data.plan,
         accessKey: data.access_key,
         entitlementToken: isApprovedWithToken ? data.entitlement_token : undefined,
+        ownerEmail,
         fullName,
         status: data.status,
         utrNumber: utrNumber.trim().toUpperCase(),
@@ -348,16 +387,26 @@ export default function UpgradeModal({
     setVerifying(true);
     setVerifyFeedback(null);
     try {
+      const activeAuth = getStoredAuth();
+      const authHeaders: Record<string, string> = activeAuth?.token
+        ? { Authorization: `Bearer ${activeAuth.token}` }
+        : {};
       const res = await axios.get(`${API_BASE}/payments/verify`, {
         params: { access_key: keyToCheck },
+        headers: authHeaders,
       });
       const data = res.data;
       if (data.valid && data.entitlement_token) {
+        const ownerEmail =
+          (data.owner_email || activeAuth?.user?.email || "")
+            .trim()
+            .toLowerCase() || undefined;
         const nextSession: PlanSession = {
           plan: data.plan,
           requestedPlan: data.requested_plan,
           accessKey: data.access_key,
           entitlementToken: data.entitlement_token,
+          ownerEmail,
           fullName: data.full_name,
           status: "approved",
           utrNumber: data.utr_number,
