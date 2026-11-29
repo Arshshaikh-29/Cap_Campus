@@ -644,85 +644,81 @@ export default function Home() {
   return (
     <div className="flex-1 flex flex-col justify-center bg-[#F8FAFC]">
       {step === 1 && (
-        <section className="py-10 sm:py-14 lg:py-16 flex-1 flex flex-col">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-            <div className="lg:col-span-7 space-y-6">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EEF2FF] border border-[#4F46E5]/20 text-[#4F46E5] text-xs font-semibold">
-                All-India JoSAA • MoE NIRF 2025 • MHT-CET 2023–2026
-              </div>
-
-              <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-extrabold tracking-tight text-[#172554] leading-[1.08]">
+        <section className="py-6 sm:py-10 lg:py-12 flex-1 flex flex-col">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
+            <div className="lg:col-span-7 space-y-5">
+              <h1 className="text-3xl sm:text-4xl lg:text-[48px] font-extrabold tracking-tight text-[#172554] leading-[1.1]">
                 Engineering Admissions Across{" "}
                 <span className="text-[#4F46E5]">India, Clarified.</span>
               </h1>
 
-              <p className="text-base sm:text-lg text-[#64748B] max-w-xl leading-relaxed">
-                Official JoSAA/CSAB (IIT, NIT, IIIT), MoE NIRF Top-100, 28 State Portals, and Maharashtra CAP predictors in one workspace.
+              <p className="text-sm sm:text-base text-[#64748B] max-w-xl leading-relaxed">
+                Predict IIT, NIT, IIIT &amp; Maharashtra CAP colleges using official JoSAA, MoE NIRF &amp; State CET Cell cutoffs.
               </p>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-1">
+              <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
                 <Link
                   href="/all-india"
-                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold px-6 py-3.5 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-sm sm:text-base group"
+                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold px-5 py-3 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-sm group"
                 >
-                  <Globe size={17} />
-                  All-India (IIT / NIT / NIRF)
+                  <Globe size={16} />
+                  All-India (IIT / NIT)
                   <ArrowRight
-                    size={16}
-                    className="group-hover:translate-x-1 transition-transform"
+                    size={15}
+                    className="group-hover:translate-x-0.5 transition-transform"
                   />
                 </Link>
                 <button
                   onClick={() => setStep(2)}
-                  className="bg-[#172554] hover:bg-[#1E3A8A] text-white font-semibold px-6 py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer"
+                  className="bg-[#172554] hover:bg-[#1E3A8A] text-white font-semibold px-5 py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm cursor-pointer"
                 >
                   MHT-CET Predictor
                 </button>
                 <Link
                   href="/map?scope=india"
-                  className="bg-white hover:bg-[#F8FAFC] text-[#172554] border border-[#E2E8F0] font-semibold px-5 py-3.5 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm sm:text-base"
+                  className="bg-white hover:bg-[#F8FAFC] text-[#172554] border border-[#E2E8F0] font-semibold px-4 py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
                 >
-                  <MapPin size={16} className="text-[#4F46E5]" />
+                  <MapPin size={15} className="text-[#4F46E5]" />
                   India Map
                 </Link>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 pt-6 border-t border-[#E2E8F0]">
+              <div className="grid grid-cols-3 gap-3 pt-5 border-t border-[#E2E8F0]">
                 <div>
-                  <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
+                  <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#172554]">
                     265k+
                   </div>
-                  <div className="text-xs text-[#64748B] mt-0.5">
-                    JoSAA &amp; CAP Cutoffs
+                  <div className="text-[11px] sm:text-xs text-[#64748B]">
+                    Official Cutoffs
                   </div>
                 </div>
                 <div>
-                  <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
+                  <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#172554]">
                     530+
                   </div>
-                  <div className="text-xs text-[#64748B] mt-0.5">
-                    IIT • NIT • IIIT • DTE
+                  <div className="text-[11px] sm:text-xs text-[#64748B]">
+                    IIT • NIT • DTE
                   </div>
                 </div>
                 <div>
-                  <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
+                  <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#172554]">
                     28 States
                   </div>
-                  <div className="text-xs text-[#64748B] mt-0.5">
-                    Official Portals &amp; NIRF
+                  <div className="text-[11px] sm:text-xs text-[#64748B]">
+                    Portals &amp; NIRF
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="lg:col-span-5">
-              <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-[0_12px_36px_-12px_rgba(23,37,84,0.08)] p-5 sm:p-6">
-                <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3.5 mb-4">
-                  <div className="inline-flex bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] text-[11px] font-bold">
+              <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-[0_12px_36px_-12px_rgba(23,37,84,0.08)] p-4 sm:p-5">
+                <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 mb-3.5">
+                  <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] text-[11px] font-bold">
                     <button
                       type="button"
                       onClick={() => setHeroScope("india")}
-                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                         heroScope === "india"
                           ? "bg-[#172554] text-white"
                           : "text-[#64748B] hover:text-[#172554]"
@@ -733,7 +729,7 @@ export default function Home() {
                     <button
                       type="button"
                       onClick={() => setHeroScope("mh")}
-                      className={`px-3 py-1 rounded-lg transition-all cursor-pointer ${
+                      className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
                         heroScope === "mh"
                           ? "bg-[#172554] text-white"
                           : "text-[#64748B] hover:text-[#172554]"
@@ -742,8 +738,8 @@ export default function Home() {
                       Maharashtra CAP
                     </button>
                   </div>
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                    Official Data
+                  <span className="hidden sm:inline-flex text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shrink-0">
+                    Verified
                   </span>
                 </div>
 
@@ -886,31 +882,31 @@ export default function Home() {
           </div>
 
           {/* Clean Quick Tools Grid */}
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-14 space-y-6 w-full">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-10 sm:mt-12 space-y-5 w-full">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#172554]">Counselling Tools</h2>
+              <h2 className="text-base sm:text-lg font-bold text-[#172554]">Counselling Tools</h2>
               <Link
                 href="/explorer"
                 className="text-xs font-semibold text-[#4F46E5] hover:underline inline-flex items-center gap-1"
               >
-                All 400 Colleges <ArrowRight size={13} />
+                Explore 400 Colleges <ArrowRight size={13} />
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {[
                 {
                   icon: Globe,
                   badge: "INDIA",
                   title: "All-India JoSAA & NIRF",
-                  desc: "23 IITs, 32 NITs, 26 IIITs, NIRF 100 & 28 States.",
+                  desc: "IIT, NIT, IIIT predictor, choice auditor & NIRF 100.",
                   href: "/all-india",
                 },
                 {
                   icon: ListOrdered,
                   badge: "PRO",
                   title: "Option Form & Auditor",
-                  desc: "Dream → Safe list, blunder check & TFWS codes.",
+                  desc: "Ordered choices, blunder check & TFWS codes.",
                   href: "/option-form",
                 },
                 {
@@ -931,14 +927,14 @@ export default function Home() {
                   icon: Wallet,
                   badge: "PRO",
                   title: "ROI & Net Fees",
-                  desc: "MoE / MahaDBT fee waivers vs NIRF salary.",
+                  desc: "Scholarship waivers vs NIRF median salary.",
                   href: "/roi-finder",
                 },
                 {
                   icon: BarChart3,
                   badge: null,
                   title: "Cutoff Analytics",
-                  desc: "Multi-year 2023–2026 trend charts.",
+                  desc: "2023–2026 round-by-round trend charts.",
                   href: "/analytics",
                 },
               ].map((card) => {
@@ -947,9 +943,9 @@ export default function Home() {
                   <Link
                     key={card.href}
                     href={card.href}
-                    className="bg-white rounded-2xl border border-[#E2E8F0] p-5 hover:border-[#4F46E5]/40 transition-all flex items-start gap-3.5 group"
+                    className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 hover:border-[#4F46E5]/40 transition-all flex items-start gap-3.5 group"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center shrink-0 group-hover:bg-[#4F46E5] group-hover:text-white transition-colors">
+                    <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center shrink-0 group-hover:bg-[#4F46E5] group-hover:text-white transition-colors">
                       <Icon size={18} />
                     </div>
                     <div className="min-w-0 flex-1">
@@ -963,67 +959,105 @@ export default function Home() {
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-[#64748B] mt-1">{card.desc}</p>
+                      <p className="text-xs text-[#64748B] mt-0.5">{card.desc}</p>
                     </div>
                   </Link>
                 );
               })}
             </div>
 
-            {/* Compact Pro Strip */}
-            <div className="bg-[#172554] text-white rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-              <div>
-                <div className="text-base font-bold">
-                  Unlock CAP Pro — ₹199 one-time
+            {!proActive && (
+              <div className="bg-[#172554] text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
+                <div>
+                  <div className="text-sm sm:text-base font-bold">
+                    CAP Pro Season Pass — ₹199 one-time
+                  </div>
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    Full predictions, 60-choice Auditor, Quota/TFWS Unlocker, Drop Radar &amp; CSV/PDF exports.
+                  </p>
                 </div>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  60-choice Option Form &amp; Mistake Auditor, Quota/TFWS Unlocker, Betterment Radar &amp; CSV/PDF exports.
-                </p>
+                <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    onClick={() => openUpgradeModal("pro")}
+                    className="flex-1 sm:flex-initial bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2.5 rounded-xl cursor-pointer transition-colors"
+                  >
+                    Unlock Pro
+                  </button>
+                  <Link
+                    href="/pricing"
+                    className="flex-1 sm:flex-initial text-center bg-white/10 hover:bg-white/15 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-colors"
+                  >
+                    Plans
+                  </Link>
+                </div>
               </div>
-              <div className="flex items-center gap-2.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => openUpgradeModal("pro")}
-                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-5 py-2.5 rounded-xl cursor-pointer transition-colors"
-                >
-                  Unlock Pro
-                </button>
-                <Link
-                  href="/pricing"
-                  className="bg-white/10 hover:bg-white/15 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-colors"
-                >
-                  View Plans
-                </Link>
-              </div>
-            </div>
+            )}
           </div>
         </section>
       )}
 
       {/* STEP 2 & 3: MODERN SAAS SPLIT-CARD ADMISSION WIZARD */}
       {(step === 2 || step === 3) && (
-        <section className="py-10 px-4 sm:px-6 max-w-5xl mx-auto w-full flex-1 flex flex-col justify-center">
-          <div className="grid grid-cols-1 md:grid-cols-12 bg-white rounded-3xl border border-[#E2E8F0] shadow-[0_24px_60px_-15px_rgba(15,23,42,0.08),0_4px_16px_-4px_rgba(15,23,42,0.04)] overflow-hidden min-h-[620px]">
-            {/* Left Stepper Panel */}
-            <div className="md:col-span-4 bg-[#172554] text-white p-7 flex flex-col justify-between">
+        <section className="py-6 sm:py-10 px-4 sm:px-6 max-w-5xl mx-auto w-full flex-1 flex flex-col justify-center">
+          <div className="grid grid-cols-1 md:grid-cols-12 bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-[0_12px_36px_-12px_rgba(23,37,84,0.08)] overflow-hidden md:min-h-[520px]">
+            {/* Left / Top Stepper Panel (Compact horizontal bar on mobile, vertical rail on tablet/desktop) */}
+            <div className="md:col-span-4 bg-[#172554] text-white p-4 sm:p-6 md:p-7 flex flex-col justify-between">
               <div>
-                <div className="text-[11px] font-bold tracking-wider uppercase text-[#C7D2FE] mb-3">
-                  Predictor Wizard
+                <div className="flex items-center justify-between md:block">
+                  <div className="text-[11px] font-bold tracking-wider uppercase text-[#C7D2FE]">
+                    MHT-CET Predictor
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep(1)}
+                    className="md:hidden text-[11px] font-semibold text-slate-300 hover:text-white cursor-pointer"
+                  >
+                    &larr; Home
+                  </button>
                 </div>
-                <h2 className="text-xl font-bold tracking-tight text-white leading-snug">
-                  Enter your score &amp; preferences
+                <h2 className="hidden md:block text-xl font-bold tracking-tight text-white leading-snug mt-2">
+                  Score &amp; Preferences
                 </h2>
 
-                {/* Connected Vertical Stepper */}
-                <div className="relative mt-9 space-y-7">
-                  {/* Continuous vertical track line */}
+                {/* Mobile Horizontal Stepper */}
+                <div className="grid grid-cols-3 gap-2 mt-3 md:hidden">
+                  {[
+                    { s: 2, num: "1", title: "Score" },
+                    { s: 3, num: "2", title: "Filters" },
+                    { s: 4, num: "3", title: "Results" },
+                  ].map((item) => {
+                    const isActive = step === item.s;
+                    const isCompleted = step > item.s;
+                    return (
+                      <button
+                        key={item.s}
+                        type="button"
+                        disabled={item.s > step}
+                        onClick={() => item.s <= step && setStep(item.s)}
+                        className={`px-2.5 py-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 border ${
+                          isActive
+                            ? "bg-[#4F46E5] border-[#4F46E5] text-white"
+                            : isCompleted
+                            ? "bg-white/10 border-white/20 text-white cursor-pointer"
+                            : "bg-white/5 border-white/10 text-slate-400"
+                        }`}
+                      >
+                        <span className="font-mono text-[11px] font-bold">{item.num}.</span>
+                        <span>{item.title}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Tablet & Desktop Vertical Stepper */}
+                <div className="hidden md:block relative mt-8 space-y-7">
                   <div
                     className="absolute left-[15px] top-4 bottom-4 w-[1.5px] bg-white/10 pointer-events-none"
                     aria-hidden="true"
                   />
-                  {/* Active progress fill line */}
                   <div
-                    className="absolute left-[15px] top-4 w-[1.5px] bg-gradient-to-b from-electric-blue to-teal-400 transition-all duration-500 pointer-events-none"
+                    className="absolute left-[15px] top-4 w-[1.5px] bg-[#4F46E5] transition-all duration-500 pointer-events-none"
                     style={{
                       height: step === 2 ? "0%" : step === 3 ? "50%" : "100%",
                     }}
@@ -1035,19 +1069,19 @@ export default function Home() {
                       s: 2,
                       num: "01",
                       title: "Score & Category",
-                      desc: "Percentile / Merit Rank & Seat Pool",
+                      desc: "Percentile or Rank",
                     },
                     {
                       s: 3,
                       num: "02",
-                      title: "Course Preferences",
-                      desc: "Branch, City & CAP Round",
+                      title: "Preferences",
+                      desc: "Branch, City & Round",
                     },
                     {
                       s: 4,
                       num: "03",
-                      title: "Dual Cutoff Results",
-                      desc: "Rankwise & Percentile Shortlist",
+                      title: "Predictions",
+                      desc: "Cutoffs & Choice Codes",
                     },
                   ].map((item) => {
                     const isActive = step === item.s;
@@ -1058,7 +1092,7 @@ export default function Home() {
                         type="button"
                         disabled={item.s > step}
                         onClick={() => item.s <= step && setStep(item.s)}
-                        className={`relative z-10 flex items-start gap-3.5 text-left w-full group transition-all ${
+                        className={`relative z-10 flex items-start gap-3.5 text-left w-full transition-all ${
                           isActive
                             ? "opacity-100"
                             : isCompleted
@@ -1067,37 +1101,21 @@ export default function Home() {
                         }`}
                       >
                         <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center font-mono tabular-nums text-xs font-bold shrink-0 transition-all ${
+                          className={`w-8 h-8 rounded-full flex items-center justify-center font-mono tabular-nums text-xs font-bold shrink-0 ${
                             isActive
-                              ? "bg-electric-blue text-white ring-4 ring-electric-blue/30 shadow-[0_0_16px_rgba(79,70,229,0.6)]"
+                              ? "bg-[#4F46E5] text-white ring-4 ring-[#4F46E5]/30"
                               : isCompleted
-                              ? "bg-teal-500/20 border border-teal-400/50 text-[#C7D2FE]"
+                              ? "bg-white/15 border border-white/30 text-white"
                               : "bg-[#0F172A] border border-white/15 text-slate-400"
                           }`}
                         >
-                          {isCompleted ? (
-                            <CheckCircle2 size={15} />
-                          ) : (
-                            item.num
-                          )}
+                          {isCompleted ? <CheckCircle2 size={15} /> : item.num}
                         </div>
                         <div className="pt-0.5">
-                          <div
-                            className={`text-sm font-semibold tracking-tight ${
-                              isActive
-                                ? "text-white"
-                                : isCompleted
-                                ? "text-slate-200"
-                                : "text-slate-400"
-                            }`}
-                          >
+                          <div className="text-sm font-semibold text-white">
                             {item.title}
                           </div>
-                          <div
-                            className={`text-xs mt-0.5 ${
-                              isActive ? "text-slate-300" : "text-slate-400/80"
-                            }`}
-                          >
+                          <div className="text-xs text-slate-300 mt-0.5">
                             {item.desc}
                           </div>
                         </div>
@@ -1107,57 +1125,17 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Bottom CAP Seat Level Codes Legend: Three Stacked Glassmorphic Badges */}
-              <div className="relative z-10 pt-6 mt-8 border-t border-white/10">
-                <div className="text-[10px] font-bold uppercase tracking-widest text-slate-400 mb-2.5">
-                  CAP Seat Level Codes
-                </div>
-                <div className="space-y-2">
-                  {[
-                    {
-                      code: "S",
-                      title: "State Level",
-                      meta: "All-Maharashtra Pool",
-                      pill: "bg-blue-500/20 text-[#C7D2FE] border-blue-400/30",
-                    },
-                    {
-                      code: "H",
-                      title: "Home University",
-                      meta: "Local Univ. Jurisdiction",
-                      pill: "bg-teal-500/20 text-[#C7D2FE] border-teal-400/30",
-                    },
-                    {
-                      code: "O",
-                      title: "Other Than Home Univ.",
-                      meta: "Outside Univ. Quota",
-                      pill: "bg-indigo-500/20 text-indigo-300 border-indigo-400/30",
-                    },
-                  ].map((b) => (
-                    <div
-                      key={b.code}
-                      className="bg-white/[0.04] hover:bg-white/[0.07] backdrop-blur-md border border-white/10 rounded-xl px-3 py-2 flex items-center justify-between gap-2 transition-colors"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`font-mono tabular-nums text-[11px] font-bold w-6 h-5 rounded-md border flex items-center justify-center shrink-0 ${b.pill}`}
-                        >
-                          {b.code}
-                        </span>
-                        <span className="text-xs font-semibold text-white/90 truncate">
-                          {b.title}
-                        </span>
-                      </div>
-                      <span className="text-[10px] text-slate-400 shrink-0">
-                        {b.meta}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className="hidden md:inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white pt-6 border-t border-white/10 cursor-pointer"
+              >
+                &larr; Back to Overview
+              </button>
             </div>
 
             {/* Right Interactive Content Area */}
-            <div className="md:col-span-8 p-7 sm:p-9 lg:p-10 flex flex-col justify-between bg-white">
+            <div className="md:col-span-8 p-5 sm:p-7 lg:p-9 flex flex-col justify-between bg-white">
               <AnimatePresence mode="wait">
                 {step === 2 && (
                   <motion.div
@@ -1544,34 +1522,34 @@ export default function Home() {
                       </div>
                     </div>
 
-                    {/* Sticky Action Footer (Back hidden on Step 2; two right-aligned primary actions) */}
-                    <div className="sticky bottom-0 bg-white/95 backdrop-blur-md pt-5 mt-6 border-t border-[#E2E8F0] flex items-center justify-end gap-3">
+                    {/* Action Footer */}
+                    <div className="pt-5 mt-6 border-t border-[#E2E8F0] flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5">
                       <button
                         type="button"
                         disabled={!isScoreValid || loading}
                         onClick={() => handlePredict()}
-                        className="px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold border border-indigo-200/90 bg-indigo-50/40 hover:bg-indigo-50/90 hover:border-indigo-300 text-indigo-950 disabled:opacity-45 disabled:pointer-events-none transition-all flex items-center gap-2 cursor-pointer shadow-2xs"
+                        className="px-4 py-3 rounded-xl text-xs sm:text-sm font-semibold border border-[#4F46E5]/25 bg-[#EEF2FF] hover:bg-[#E0E7FF] text-[#172554] disabled:opacity-45 disabled:pointer-events-none transition-all flex items-center justify-center gap-2 cursor-pointer"
                       >
                         {loading ? (
                           <RefreshCw
                             size={15}
-                            className="animate-spin text-electric-blue"
+                            className="animate-spin text-[#4F46E5]"
                           />
                         ) : (
-                          <Sparkles size={15} className="text-electric-blue" />
+                          <Sparkles size={15} className="text-[#4F46E5]" />
                         )}
-                        Instant Predict (All Branches)
+                        Instant Predict
                       </button>
                       <button
                         type="button"
                         disabled={!isScoreValid}
                         onClick={() => setStep(3)}
-                        className="group bg-[#4F46E5] hover:bg-[#4338CA] disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:shadow-none text-white border border-electric-blue font-semibold px-6 py-3 rounded-xl shadow-md shadow-electric-blue/20 hover:shadow-lg hover:shadow-electric-blue/30 transition-all flex items-center gap-2 text-xs sm:text-sm cursor-pointer disabled:pointer-events-none"
+                        className="group bg-[#4F46E5] hover:bg-[#4338CA] disabled:bg-slate-100 disabled:text-slate-400 disabled:border-slate-200 disabled:shadow-none text-white border border-[#4F46E5] font-semibold px-6 py-3 rounded-xl shadow-xs transition-all flex items-center justify-center gap-2 text-xs sm:text-sm cursor-pointer disabled:pointer-events-none"
                       >
-                        Next: Branch & City
+                        Next: Branch &amp; City
                         <ChevronRight
                           size={16}
-                          className="group-hover:translate-x-1 transition-transform"
+                          className="group-hover:translate-x-0.5 transition-transform"
                         />
                       </button>
                     </div>
@@ -1931,17 +1909,14 @@ export default function Home() {
 
       {/* STEP 4: RESULTS DASHBOARD */}
       {step === 4 && (
-        <section className="py-8 px-6 max-w-7xl mx-auto w-full flex-1">
+        <section className="py-6 sm:py-8 px-4 sm:px-6 max-w-7xl mx-auto w-full flex-1">
           {/* Top Summary & Quick-Tune Bar */}
-          <div className="bg-white rounded-2xl p-6 border border-[#E2E8F0] shadow-xs mb-6 space-y-4 print:border-none print:p-0 print:mb-4">
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
+          <div className="bg-white rounded-2xl p-4 sm:p-6 border border-[#E2E8F0] shadow-xs mb-5 space-y-4 print:border-none print:p-0 print:mb-4">
+            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3.5">
               <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-electric-blue uppercase tracking-wider bg-electric-blue/10 px-2.5 py-1 rounded-md">
-                    Your {studentInfo?.rank_scale_year || 2026} CAP Equivalent Profile
-                  </span>
                   {studentInfo && (
-                    <div className="flex items-center gap-2 text-xs font-mono tabular-nums font-bold text-[#172554] bg-slate-50 px-3 py-1 rounded-md border border-slate-200">
+                    <div className="flex items-center gap-2 text-xs font-mono tabular-nums font-bold text-[#172554] bg-[#F8FAFC] px-2.5 py-1 rounded-lg border border-[#E2E8F0]">
                       <span>
                         {Number(
                           studentInfo.percentile ??
@@ -1951,34 +1926,31 @@ export default function Home() {
                         %ile
                       </span>
                       <span className="text-slate-400">&harr;</span>
-                      <span className="text-electric-blue">
-                        State Merit Rank #
+                      <span className="text-[#4F46E5]">
+                        Rank #
                         {Number(
                           studentInfo.rank ?? studentInfo.student_rank ?? 0
                         ).toLocaleString()}
                       </span>
                     </div>
                   )}
-                  <span className="text-xs font-semibold text-slate-800 bg-slate-50 px-2.5 py-1 rounded-md border border-slate-200">
-                    Category: {formatCategory(form.category)}
+                  <span className="text-xs font-semibold text-[#172554] bg-[#EEF2FF] px-2.5 py-1 rounded-lg">
+                    {formatCategory(form.category)}
                   </span>
                 </div>
 
-                <h2 className="text-2xl font-bold text-[#172554] flex items-center gap-2 pt-1">
-                  Category Rank & Percentile Predictions (
-                  {basePredictions.length} Courses)
+                <h2 className="text-xl sm:text-2xl font-bold text-[#172554] flex items-center gap-2 pt-0.5">
+                  Matching Courses ({basePredictions.length})
                   {loading && (
                     <RefreshCw
-                      size={18}
-                      className="animate-spin text-electric-blue"
+                      size={17}
+                      className="animate-spin text-[#4F46E5]"
                     />
                   )}
                 </h2>
                 {fallbackUsed && (
-                  <p className="text-xs text-amber-600">
-                    No courses were directly within range for this score;
-                    showing the closest reachable options with exact rank &
-                    percentile margins.
+                  <p className="text-xs text-orange-700">
+                    Showing closest reachable options with rank &amp; percentile margins.
                   </p>
                 )}
               </div>
@@ -1986,58 +1958,45 @@ export default function Home() {
               <div className="flex flex-wrap gap-2 print:hidden">
                 <Link
                   href={`/option-form?${buildCrossToolQuery()}`}
-                  className="px-3.5 py-2 text-xs font-bold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-xl transition-colors flex items-center gap-1.5 shadow-xs"
+                  className="px-3.5 py-2 text-xs font-bold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-xl transition-colors flex items-center gap-1.5"
                 >
-                  <ListOrdered size={14} /> Build Option Form
-                </Link>
-                <Link
-                  href={`/betterment?${buildCrossToolQuery()}`}
-                  className="px-3.5 py-2 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors flex items-center gap-1.5"
-                >
-                  <Radar size={14} /> Betterment Radar
-                </Link>
-                <Link
-                  href={`/what-if?${buildCrossToolQuery()}`}
-                  className="px-3.5 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-xl transition-colors flex items-center gap-1.5"
-                >
-                  <Activity size={14} /> What-If
+                  <ListOrdered size={14} /> Option Form
                 </Link>
                 <Link
                   href={`/map?${buildCrossToolQuery()}`}
-                  className="px-3.5 py-2 text-xs font-semibold text-teal-800 bg-teal-50 hover:bg-teal-100 border border-teal-200 rounded-xl transition-colors flex items-center gap-1.5"
+                  className="px-3 py-2 text-xs font-semibold text-[#172554] bg-[#F8FAFC] hover:bg-slate-100 border border-[#E2E8F0] rounded-xl transition-colors flex items-center gap-1.5"
                 >
-                  <MapPin size={14} /> View on Map
+                  <MapPin size={14} className="text-[#4F46E5]" /> Map
                 </Link>
                 <button
                   type="button"
                   onClick={handleCopyShareLink}
-                  className="px-3.5 py-2 text-xs font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 text-xs font-semibold text-[#172554] bg-white hover:bg-slate-50 border border-[#E2E8F0] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   {copiedShare ? (
                     <>
-                      <Check size={14} className="text-emerald-600" /> Link Copied!
+                      <Check size={14} className="text-emerald-600" /> Copied
                     </>
                   ) : (
                     <>
-                      <Share2 size={14} className="text-electric-blue" /> Share Link
+                      <Share2 size={14} className="text-[#4F46E5]" /> Share
                     </>
                   )}
                 </button>
                 <button
                   type="button"
                   onClick={() => setStep(2)}
-                  className="px-3.5 py-2 text-xs font-semibold text-slate-800 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 text-xs font-semibold text-[#172554] bg-[#F8FAFC] hover:bg-slate-100 border border-[#E2E8F0] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  <RefreshCw size={14} /> Wizard
+                  <RefreshCw size={13} /> Edit
                 </button>
                 <button
                   type="button"
                   onClick={exportCSV}
-                  className="px-4 py-2 text-xs font-semibold text-slate-800 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3 py-2 text-xs font-semibold text-[#172554] bg-white hover:bg-slate-50 border border-[#E2E8F0] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  {!proActive && <Lock size={12} className="text-amber-600" />}
-                  <FileSpreadsheet size={14} className="text-emerald-600" />{" "}
-                  Export CSV
+                  {!proActive && <Lock size={12} className="text-[#4F46E5]" />}
+                  <FileSpreadsheet size={14} className="text-emerald-600" /> CSV
                 </button>
                 <button
                   type="button"
@@ -2051,10 +2010,10 @@ export default function Home() {
                     }
                     window.print();
                   }}
-                  className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl transition-colors flex items-center gap-1.5 shadow-2xs cursor-pointer"
+                  className="px-3 py-2 text-xs font-semibold text-white bg-[#172554] hover:bg-[#1E3A8A] rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
-                  {!proActive && <Lock size={12} className="text-amber-400" />}
-                  <Download size={14} /> Print / PDF
+                  {!proActive && <Lock size={12} className="text-[#C7D2FE]" />}
+                  <Download size={14} /> PDF
                 </button>
               </div>
             </div>
@@ -2297,7 +2256,7 @@ export default function Home() {
           </div>
 
           {/* Interactive Band Filter Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6 print:hidden">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 mb-5 print:hidden">
             <button
               type="button"
               onClick={() =>
@@ -2307,21 +2266,21 @@ export default function Home() {
                     : "Historically Within Range"
                 )
               }
-              className={`bg-white p-5 rounded-2xl border text-left transition-all flex items-center gap-4 cursor-pointer ${
+              className={`bg-white p-3.5 sm:p-4 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                 bandFilter === "Historically Within Range"
-                  ? "border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs"
+                  ? "border-emerald-500 ring-2 ring-emerald-500/20"
                   : "border-[#E2E8F0] hover:border-emerald-500/50"
               }`}
             >
-              <div className="w-11 h-11 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
-                <CheckCircle2 size={22} />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                <CheckCircle2 size={19} />
               </div>
-              <div>
-                <div className="text-2xl font-bold font-mono tabular-nums text-[#172554]">
+              <div className="min-w-0">
+                <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
                   {counts.within}
                 </div>
-                <div className="text-xs font-medium text-slate-500">
-                  Historically Within Range
+                <div className="text-[11px] sm:text-xs font-medium text-[#64748B] truncate">
+                  Within Range
                 </div>
               </div>
             </button>
@@ -2331,21 +2290,21 @@ export default function Home() {
               onClick={() =>
                 setBandFilter(bandFilter === "Moderate" ? "All" : "Moderate")
               }
-              className={`bg-white p-5 rounded-2xl border text-left transition-all flex items-center gap-4 cursor-pointer ${
+              className={`bg-white p-3.5 sm:p-4 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                 bandFilter === "Moderate"
-                  ? "border-amber-500 ring-2 ring-amber-500/20 shadow-xs"
-                  : "border-[#E2E8F0] hover:border-amber-500/50"
+                  ? "border-orange-500 ring-2 ring-orange-500/20"
+                  : "border-[#E2E8F0] hover:border-orange-500/50"
               }`}
             >
-              <div className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
-                <Award size={22} />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
+                <Award size={19} />
               </div>
-              <div>
-                <div className="text-2xl font-bold font-mono tabular-nums text-[#172554]">
+              <div className="min-w-0">
+                <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
                   {counts.mod}
                 </div>
-                <div className="text-xs font-medium text-slate-500">
-                  Moderate Options
+                <div className="text-[11px] sm:text-xs font-medium text-[#64748B] truncate">
+                  Moderate
                 </div>
               </div>
             </button>
@@ -2355,21 +2314,21 @@ export default function Home() {
               onClick={() =>
                 setBandFilter(bandFilter === "Ambitious" ? "All" : "Ambitious")
               }
-              className={`bg-white p-5 rounded-2xl border text-left transition-all flex items-center gap-4 cursor-pointer ${
+              className={`bg-white p-3.5 sm:p-4 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                 bandFilter === "Ambitious"
-                  ? "border-rose-500 ring-2 ring-rose-500/20 shadow-xs"
+                  ? "border-rose-500 ring-2 ring-rose-500/20"
                   : "border-[#E2E8F0] hover:border-rose-500/50"
               }`}
             >
-              <div className="w-11 h-11 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center shrink-0">
-                <TrendingUp size={22} />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
+                <TrendingUp size={19} />
               </div>
-              <div>
-                <div className="text-2xl font-bold font-mono tabular-nums text-[#172554]">
+              <div className="min-w-0">
+                <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
                   {counts.amb}
                 </div>
-                <div className="text-xs font-medium text-slate-500">
-                  Ambitious Options
+                <div className="text-[11px] sm:text-xs font-medium text-[#64748B] truncate">
+                  Ambitious
                 </div>
               </div>
             </button>
@@ -2381,21 +2340,21 @@ export default function Home() {
                   bandFilter === "Bookmarked" ? "All" : "Bookmarked"
                 )
               }
-              className={`bg-white p-5 rounded-2xl border text-left transition-all flex items-center gap-4 cursor-pointer ${
+              className={`bg-white p-3.5 sm:p-4 rounded-2xl border text-left transition-all flex items-center gap-3 cursor-pointer ${
                 bandFilter === "Bookmarked"
-                  ? "border-electric-blue ring-2 ring-electric-blue/20 shadow-xs"
-                  : "border-[#E2E8F0] hover:border-electric-blue/50"
+                  ? "border-[#4F46E5] ring-2 ring-[#4F46E5]/20"
+                  : "border-[#E2E8F0] hover:border-[#4F46E5]/50"
               }`}
             >
-              <div className="w-11 h-11 rounded-xl bg-electric-blue/10 text-electric-blue flex items-center justify-center shrink-0">
-                <Bookmark size={22} />
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center shrink-0">
+                <Bookmark size={19} />
               </div>
-              <div>
-                <div className="text-2xl font-bold font-mono tabular-nums text-[#172554]">
+              <div className="min-w-0">
+                <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-[#172554]">
                   {counts.saved}
                 </div>
-                <div className="text-xs font-medium text-slate-500">
-                  Bookmarked in Results
+                <div className="text-[11px] sm:text-xs font-medium text-[#64748B] truncate">
+                  Shortlisted
                 </div>
               </div>
             </button>
@@ -2521,15 +2480,15 @@ export default function Home() {
                   )
                   .map((p, idx) => {
                   let badgeColor =
-                    "bg-rose-500/10 text-rose-700 border-rose-500/20";
+                    "bg-rose-50 text-rose-700 border-rose-200";
                   if (
                     p.prediction_category === "Historically Within Range"
                   ) {
                     badgeColor =
-                      "bg-emerald-500/10 text-emerald-700 border-emerald-500/20";
+                      "bg-emerald-50 text-emerald-700 border-emerald-200";
                   } else if (p.prediction_category === "Moderate") {
                     badgeColor =
-                      "bg-amber-500/10 text-amber-700 border-amber-500/20";
+                      "bg-orange-50 text-orange-700 border-orange-200";
                   }
 
                   const isSaved = bookmarkedKeys.has(
@@ -2549,23 +2508,20 @@ export default function Home() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(idx * 0.015, 0.2) }}
                       key={`${p.college_code}-${p.branch}-${idx}`}
-                      className="bg-white rounded-2xl p-6 border border-[#E2E8F0] hover:border-electric-blue/40 shadow-2xs hover:shadow-md transition-all flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6"
+                      className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E2E8F0] hover:border-[#4F46E5]/40 transition-all flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 sm:gap-5"
                     >
                       {/* Left Column: College, Branch & 3-Year Category History */}
-                      <div className="space-y-2.5 flex-1 min-w-0">
-                        <div className="flex items-center gap-2.5 flex-wrap">
+                      <div className="space-y-2 flex-1 min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span
-                            className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${badgeColor}`}
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-md border ${badgeColor}`}
                           >
-                            {p.prediction_category}
+                            {p.prediction_category === "Historically Within Range"
+                              ? "Within Range"
+                              : p.prediction_category}
                           </span>
-                          {p.chance_level && (
-                            <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-200">
-                              {p.chance_level} Chance
-                            </span>
-                          )}
-                          <span className="text-xs font-mono tabular-nums text-slate-600 bg-slate-50 px-2 py-0.5 rounded border border-slate-200">
-                            DTE: {p.college_code}
+                          <span className="text-[11px] font-mono tabular-nums text-[#64748B] bg-[#F8FAFC] px-2 py-0.5 rounded border border-[#E2E8F0]">
+                            DTE {p.college_code}
                           </span>
                           {p.choice_code &&
                             (proActive ? (
@@ -2579,7 +2535,7 @@ export default function Home() {
                                 className="inline-flex items-center gap-1 text-[11px] font-mono font-bold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] px-2 py-0.5 rounded border border-[#4F46E5]/20 cursor-pointer"
                                 title="Copy official 9-digit DTE Choice Code"
                               >
-                                Code: {p.choice_code}
+                                {p.choice_code}
                                 {copiedChoice === String(p.choice_code) ? (
                                   <Check size={10} className="text-emerald-600" />
                                 ) : (
@@ -2598,28 +2554,19 @@ export default function Home() {
                                 className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] px-2 py-0.5 rounded border border-[#4F46E5]/20 cursor-pointer"
                                 title="Unlock official DTE Choice Code with CAP Pro"
                               >
-                                <Lock size={10} /> Code: {String(p.choice_code).slice(0, 4)}•••••
+                                <Lock size={10} /> {String(p.choice_code).slice(0, 4)}•••••
                               </button>
                             ))}
-                          <span className="text-xs text-slate-500 flex items-center gap-1">
-                            <MapPin size={12} className="text-electric-blue" />{" "}
+                          <span className="text-xs text-[#64748B] flex items-center gap-1">
+                            <MapPin size={12} className="text-[#4F46E5]" />{" "}
                             {p.city}
                           </span>
-                          {p.is_estimate ? (
+                          {p.is_estimate && (
                             <span
-                              className="text-[10px] font-mono tabular-nums text-amber-700 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded font-semibold"
-                              title={`Calibrated for ${form.category} from ${p.basis_category} (${
-                                p.raw_percentile != null
-                                  ? `${p.raw_percentile.toFixed(2)}%ile`
-                                  : `Rank ${p.raw_rank}`
-                              })`}
+                              className="text-[10px] font-mono tabular-nums text-orange-700 bg-orange-50 border border-orange-200 px-1.5 py-0.5 rounded font-semibold"
+                              title={`Calibrated for ${form.category} from ${p.basis_category}`}
                             >
-                              Calibrated ({p.basis_category} &rarr;{" "}
-                              {form.category})
-                            </span>
-                          ) : (
-                            <span className="text-[10px] font-mono tabular-nums text-electric-blue bg-electric-blue/10 border border-electric-blue/20 px-2 py-0.5 rounded font-semibold">
-                              Direct Seat ({p.basis_category})
+                              *Est ({p.basis_category})
                             </span>
                           )}
                         </div>
@@ -2829,20 +2776,19 @@ export default function Home() {
                       </div>
                     ))}
 
-                  <div className="bg-[#172554] text-white rounded-3xl p-7 sm:p-8 text-center space-y-4">
+                  <div className="bg-[#172554] text-white rounded-2xl sm:rounded-3xl p-6 sm:p-7 text-center space-y-3.5">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#C7D2FE] text-xs font-bold">
                       <Lock size={13} /> +
                       {filteredPredictions.length - FREE_PREDICTION_LIMIT} More
                       Matching Courses Locked
                     </div>
-                    <h3 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                    <h3 className="text-lg sm:text-xl font-extrabold tracking-tight">
                       Unlock All {filteredPredictions.length} Matches &amp; Official Choice Codes
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
-                      One-time <strong className="font-mono text-white">₹199</strong> pass (GPay{" "}
-                      <strong className="font-mono text-white">{GPAY_NUMBER}</strong>) unlocks all matches, the 60-choice Option Form &amp; Mistake Auditor, Quota/TFWS Unlocker, and CSV/PDF exports.
+                    <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
+                      One-time <strong className="font-mono text-white">₹199</strong> pass unlocks all matches, the 60-choice Option Form &amp; Mistake Auditor, Quota/TFWS Unlocker, and CSV/PDF exports.
                     </p>
-                    <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+                    <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
                       <button
                         type="button"
                         onClick={() =>
@@ -2851,9 +2797,9 @@ export default function Home() {
                             `Unlock all ${filteredPredictions.length} matching courses for ${form.category}`
                           )
                         }
-                        className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-bold text-sm px-7 py-3.5 rounded-xl inline-flex items-center gap-2 cursor-pointer"
+                        className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-bold text-xs sm:text-sm px-6 py-3 rounded-xl inline-flex items-center gap-2 cursor-pointer"
                       >
-                        <Crown size={16} /> Unlock CAP Pro Pass — ₹199
+                        <Crown size={15} /> Unlock Pro — ₹199
                       </button>
                       <button
                         type="button"
@@ -2863,9 +2809,9 @@ export default function Home() {
                             "Get 1-on-1 personal CAP counselling + Option Form review"
                           )
                         }
-                        className="bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-sm px-5 py-3.5 rounded-xl cursor-pointer"
+                        className="bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold text-xs sm:text-sm px-5 py-3 rounded-xl cursor-pointer"
                       >
-                        VIP + 1-on-1 Review (₹499)
+                        VIP + 1-on-1 (₹499)
                       </button>
                     </div>
                   </div>
@@ -2873,11 +2819,11 @@ export default function Home() {
               )}
 
               {proActive && visibleCount < filteredPredictions.length && (
-                <div className="mt-8 text-center print:hidden">
+                <div className="mt-6 text-center print:hidden">
                   <button
                     type="button"
                     onClick={() => setVisibleCount((prev) => prev + 40)}
-                    className="bg-white hover:bg-slate-50 text-[#172554] font-semibold px-6 py-3 rounded-xl border border-slate-200 shadow-2xs transition-all text-sm cursor-pointer"
+                    className="bg-white hover:bg-slate-50 text-[#172554] font-semibold px-6 py-3 rounded-xl border border-[#E2E8F0] transition-all text-xs sm:text-sm cursor-pointer"
                   >
                     Load More ({filteredPredictions.length - visibleCount}{" "}
                     remaining)
@@ -2887,22 +2833,9 @@ export default function Home() {
             </>
           )}
 
-          {/* Mandatory Disclaimer */}
-          <div className="mt-12 p-4 bg-amber-500/5 border border-amber-500/20 rounded-xl flex items-start gap-3 text-xs text-slate-600">
-            <ShieldAlert size={16} className="text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-bold text-[#172554]">
-                Important Disclaimer:
-              </span>{" "}
-              This classification is strictly based on historical MHT-CET CAP
-              cutoff data (2023–2026, Rounds 1–4) and is not a guaranteed
-              admission probability. Both Category Percentile and State Merit
-              Rank cutoffs are normalized to the{" "}
-              {studentInfo?.rank_scale_year || 2026} CAP merit pool scale.
-              Entries marked <strong>Calibrated</strong> use empirical category
-              offsets where the exact category had no direct row in that round.
-            </div>
-          </div>
+          <p className="mt-8 text-[11px] text-[#64748B] text-center">
+            Based on 2023–2026 State CET Cell CAP Rounds 1–4 normalized to current rank scale. Entries marked *Est use calibrated category offsets.
+          </p>
         </section>
       )}
     </div>

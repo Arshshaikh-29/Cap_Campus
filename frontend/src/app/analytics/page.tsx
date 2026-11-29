@@ -180,8 +180,8 @@ export default function Analytics() {
   }, [selectedCollege, branch, category]);
 
   return (
-    <div className="flex-1 w-full bg-soft-bg py-12 px-6 lg:px-12">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 w-full bg-soft-bg py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172554]">
@@ -354,7 +354,7 @@ export default function Analytics() {
 
             {/* Summary KPI Cards */}
             {summary && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 <div className="bg-white p-5 rounded-2xl border border-border shadow-2xs">
                   <div className="text-xs font-bold uppercase tracking-wider text-text-secondary">
                     Latest Closing Cutoff ({summary.latest?.year} R

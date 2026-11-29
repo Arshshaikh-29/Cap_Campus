@@ -89,15 +89,15 @@ export default function PricingPage() {
   const proActive = isProActive(planSession);
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-12 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-14">
+    <div className="flex-1 bg-[#F8FAFC] py-8 sm:py-10 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-10">
         {/* Hero Header */}
-        <div className="text-center max-w-xl mx-auto space-y-2">
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#172554]">
-            Simple Season Plans
+        <div className="text-center max-w-xl mx-auto space-y-1.5">
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172554]">
+            Season Plans
           </h1>
-          <p className="text-sm text-[#64748B]">
-            One-time pass for the 2026 CAP season. No subscription.
+          <p className="text-xs sm:text-sm text-[#64748B]">
+            One-time pass for All-India JoSAA &amp; Maharashtra CAP 2026. No recurring charges.
           </p>
         </div>
 

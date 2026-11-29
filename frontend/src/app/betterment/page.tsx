@@ -300,13 +300,13 @@ export default function BettermentRadarPage() {
       : 0;
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-10 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
           <div className="space-y-1 max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172554]">
-              Betterment &amp; Spot-Round Radar
+              Betterment &amp; Spot Radar
             </h1>
             <p className="text-xs sm:text-sm text-[#64748B]">
               Colleges missed in Round 1 that historically drop into reach in Rounds 2–4.
@@ -321,15 +321,15 @@ export default function BettermentRadarPage() {
                   "Unlock ALL Betterment Gems, the complete Spot/ACAP Watchlist & CSV export with CAP Pro Pass"
                 )
               }
-              className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-5 py-3 rounded-xl shadow-md flex items-center gap-2 cursor-pointer shrink-0"
+              className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shrink-0"
             >
-              <Crown size={15} /> Unlock Full Radar • ₹199 (GPay {GPAY_NUMBER})
+              <Crown size={14} /> Unlock Pro • ₹199
             </button>
           )}
         </div>
 
         {/* Config Card */}
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             <div className="md:col-span-4 space-y-2">
               <div className="flex items-center justify-between">
@@ -497,56 +497,41 @@ export default function BettermentRadarPage() {
         {data && (
           <>
             {/* KPI Strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1.5">
-                  <Sparkles size={13} /> Betterment Gems Found
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1">
+                  <Sparkles size={12} /> Betterment Gems
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-emerald-600 mt-1.5">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-600 mt-1">
                   {data.summary.total_betterment_gems}
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Missed R1 but dropped into reach by R2–R4
-                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700 flex items-center gap-1.5">
-                  <Flame size={13} /> Spot / ACAP Watchlist
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-orange-700 flex items-center gap-1">
+                  <Flame size={12} /> Spot Watchlist
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-amber-600 mt-1.5">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-orange-600 mt-1">
                   {data.summary.total_spot_watchlist}
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Just 0.35–2.2 %ile above final CAP round
-                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1.5">
-                  <TrendingDown size={13} /> Avg R1 → R4 Drop
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#4F46E5] flex items-center gap-1">
+                  <TrendingDown size={12} /> Avg R1 → R4 Drop
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-indigo-600 mt-1.5">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#4F46E5] mt-1">
                   −{Number(data.summary.avg_gem_drop_percentile || 0).toFixed(2)}%
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Max observed drop: −{Number(data.summary.max_drop_percentile || 0).toFixed(2)} %ile
-                </div>
               </div>
 
-              <div className="bg-[#172554] text-white rounded-2xl p-5 flex flex-col justify-between">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE] flex items-center gap-1.5">
-                  <ShieldCheck size={13} /> Your Profile ({data.student.rank_scale_year})
+              <div className="bg-[#172554] text-white rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE] flex items-center gap-1">
+                  <ShieldCheck size={12} /> Profile
                 </div>
-                <div className="text-xl font-extrabold font-mono tabular-nums mt-1">
-                  {Number(data.student.percentile).toFixed(2)} %ile • #
+                <div className="text-base sm:text-xl font-extrabold font-mono tabular-nums mt-1 truncate">
+                  {Number(data.student.percentile).toFixed(2)}% • #
                   {Number(data.student.rank).toLocaleString()}
-                </div>
-                <div className="text-[11px] text-slate-400 mt-0.5">
-                  Access Tier:{" "}
-                  <strong className={data.is_pro ? "text-emerald-400" : "text-amber-300"}>
-                    {data.is_pro ? `${data.tier.toUpperCase()} UNLOCKED` : "FREE PREVIEW"}
-                  </strong>
                 </div>
               </div>
             </div>
@@ -670,11 +655,11 @@ export default function BettermentRadarPage() {
                         </div>
 
                         {/* R1 -> R2 -> R3 -> R4 Progression Box */}
-                        <div className="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-end">
-                          <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 font-mono tabular-nums text-xs">
-                            <div className="text-center">
-                              <div className="text-[9px] font-bold uppercase text-slate-400">
-                                Round 1
+                        <div className="flex items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end">
+                          <div className="flex items-center gap-1.5 bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 font-mono tabular-nums text-xs overflow-x-auto no-scrollbar max-w-full">
+                            <div className="text-center shrink-0">
+                              <div className="text-[9px] font-bold uppercase text-[#64748B]">
+                                R1
                               </div>
                               <div className="font-bold text-rose-600">
                                 {Number(r.r1_percentile).toFixed(2)}%
@@ -683,11 +668,11 @@ export default function BettermentRadarPage() {
                             <span className="text-slate-300 font-bold">→</span>
                             {r.r2_percentile != null && r.final_round !== 2 && (
                               <>
-                                <div className="text-center">
-                                  <div className="text-[9px] font-bold uppercase text-slate-400">
-                                    Round 2
+                                <div className="text-center shrink-0">
+                                  <div className="text-[9px] font-bold uppercase text-[#64748B]">
+                                    R2
                                   </div>
-                                  <div className="font-bold text-amber-600">
+                                  <div className="font-bold text-orange-600">
                                     {Number(r.r2_percentile).toFixed(2)}%
                                   </div>
                                 </div>
@@ -696,26 +681,20 @@ export default function BettermentRadarPage() {
                             )}
                             {r.r3_percentile != null && r.final_round === 4 && (
                               <>
-                                <div className="text-center">
-                                  <div className="text-[9px] font-bold uppercase text-slate-400">
-                                    Round 3
+                                <div className="text-center shrink-0">
+                                  <div className="text-[9px] font-bold uppercase text-[#64748B]">
+                                    R3
                                   </div>
-                                  <div className="font-bold text-blue-600">
+                                  <div className="font-bold text-[#4F46E5]">
                                     {Number(r.r3_percentile).toFixed(2)}%
                                   </div>
                                 </div>
                                 <span className="text-slate-300 font-bold">→</span>
                               </>
                             )}
-                            <div className="text-center">
-                              <div className="text-[9px] font-bold uppercase text-slate-400">
-                                {r.final_round
-                                  ? `Round ${r.final_round}`
-                                  : r.r4_percentile != null
-                                  ? "Round 4"
-                                  : r.r3_percentile != null
-                                  ? "Round 3"
-                                  : "Final"}
+                            <div className="text-center shrink-0">
+                              <div className="text-[9px] font-bold uppercase text-[#64748B]">
+                                {r.final_round ? `R${r.final_round}` : "Final"}
                               </div>
                               <div className="font-extrabold text-emerald-700">
                                 {Number(r.final_percentile).toFixed(2)}%
@@ -727,13 +706,13 @@ export default function BettermentRadarPage() {
                             type="button"
                             onClick={() => toggleBookmark(r)}
                             title={saved ? "Remove from Shortlist" : "Save Betterment Target"}
-                            className={`p-2.5 rounded-xl border transition-colors cursor-pointer ${
+                            className={`p-2.5 rounded-xl border transition-colors cursor-pointer shrink-0 ${
                               saved
-                                ? "bg-electric-blue/10 border-electric-blue/30 text-electric-blue"
-                                : "bg-white border-slate-200 text-slate-500 hover:text-[#172554]"
+                                ? "bg-[#EEF2FF] border-[#4F46E5]/30 text-[#4F46E5]"
+                                : "bg-white border-[#E2E8F0] text-[#64748B] hover:text-[#172554]"
                             }`}
                           >
-                            <Bookmark size={15} className={saved ? "fill-electric-blue" : ""} />
+                            <Bookmark size={15} className={saved ? "fill-[#4F46E5]" : ""} />
                           </button>
                         </div>
                       </div>
@@ -744,17 +723,15 @@ export default function BettermentRadarPage() {
 
               {/* Server-Enforced Pro Paywall Card */}
               {!data.is_pro && lockedForCurrentTab > 0 && (
-                <div className="p-6 bg-gradient-to-r from-[#172554] via-slate-900 to-indigo-950 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                <div className="p-5 sm:p-6 bg-[#172554] text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 uppercase tracking-wider">
-                      <Lock size={13} /> {lockedForCurrentTab} More{" "}
-                      {activeTab === "gems" ? "Betterment Gems" : "Spot Round Targets"}{" "}
-                      Protected by CAP Pro
+                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C7D2FE] uppercase tracking-wider">
+                      <Lock size={13} /> +{lockedForCurrentTab} More{" "}
+                      {activeTab === "gems" ? "Betterment Gems" : "Spot Targets"}{" "}
+                      Locked
                     </div>
                     <p className="text-xs text-slate-300 max-w-xl">
-                      Unlock every single Round 1 → Round 3 upgrade opportunity,
-                      the complete Spot/ACAP Round watchlist, 60-choice Smart
-                      Option Form &amp; CSV exports for a one-time ₹199 via GPay ({GPAY_NUMBER}).
+                      Unlock all Round 1 → Round 4 upgrades, Spot/ACAP watchlist, 60-choice Option Form &amp; CSV exports for ₹199 one-time.
                     </p>
                   </div>
                   <button
@@ -765,23 +742,12 @@ export default function BettermentRadarPage() {
                         `Unlock all ${lockedForCurrentTab} remaining Betterment & Spot Round targets with CAP Pro Pass`
                       )
                     }
-                    className="px-5 py-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-lg cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
                   >
-                    <Crown size={14} /> Unlock All Now • ₹199
+                    <Crown size={14} /> Unlock Pro • ₹199
                   </button>
                 </div>
               )}
-            </div>
-
-            <div className="flex items-start gap-2.5 p-4 rounded-2xl bg-[#EEF2FF]/70 border border-blue-100 text-xs text-slate-700">
-              <Info size={15} className="text-electric-blue shrink-0 mt-0.5" />
-              <span>
-                Betterment drops are calculated directly from official State CET
-                Cell CAP Round 1, Round 2, Round 3 &amp; Round 4 cutoff lists
-                (2023–2026). Always keep Dream betterment choices placed{" "}
-                <strong>above</strong> your Round 1 allotted seat and choose{" "}
-                <strong>Not Freeze / Betterment</strong>.
-              </span>
             </div>
           </>
         )}

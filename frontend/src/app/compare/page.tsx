@@ -197,9 +197,9 @@ export default function Compare() {
   };
 
   return (
-    <div className="flex-1 w-full bg-[#F8FAFC] py-10 px-4 sm:px-6 lg:px-10">
+    <div className="flex-1 w-full bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto">
-        <div className="mb-8 flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+        <div className="mb-6 flex flex-col md:flex-row justify-between items-start md:items-end gap-3.5">
           <div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172554]">
               Compare Colleges
@@ -483,23 +483,23 @@ export default function Compare() {
             className="bg-white rounded-2xl shadow-md border border-[#E2E8F0] overflow-hidden"
           >
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[780px]">
+              <table className="w-full text-left border-collapse min-w-[500px] sm:min-w-[740px]">
                 <thead>
                   <tr className="bg-[#172554] text-white">
-                    <th className="p-5 font-bold text-sm w-[250px] sticky left-0 z-10 bg-[#172554]">
+                    <th className="p-3 sm:p-4 font-bold text-xs sm:text-sm w-32 sm:w-56 sticky left-0 z-10 bg-[#172554]">
                       Metric / Branch
                     </th>
                     {selectedCodes.map((c) => (
                       <th
                         key={c.college_code}
-                        className="p-5 font-semibold min-w-[220px] border-l border-white/10"
+                        className="p-3 sm:p-4 font-semibold min-w-[165px] sm:min-w-[215px] border-l border-white/10"
                       >
-                        <div className="text-[10px] text-[#C7D2FE] font-bold uppercase tracking-widest mb-1">
-                          Code: {c.college_code} • {c.city}
+                        <div className="text-[10px] text-[#C7D2FE] font-bold uppercase tracking-wider mb-0.5">
+                          {c.college_code} • {c.city}
                         </div>
                         <Link
                           href={`/college/${c.college_code}`}
-                          className="truncate block text-sm leading-tight hover:underline"
+                          className="line-clamp-2 text-xs sm:text-sm leading-tight hover:underline"
                           title={c.college_name}
                         >
                           {c.college_name}
@@ -511,8 +511,8 @@ export default function Compare() {
                 <tbody className="divide-y divide-[#E2E8F0]">
                   {/* Pro Benchmark Row 1: NIRF Median Salary */}
                   <tr className="bg-[#EEF2FF]/45">
-                    <td className="p-4 text-xs font-extrabold uppercase tracking-wider text-[#172554] sticky left-0 bg-[#EEF2FF] border-r border-[#E2E8F0]">
-                      NIRF UG Median Salary
+                    <td className="p-3 sm:p-4 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#172554] sticky left-0 bg-[#EEF2FF] border-r border-[#E2E8F0]">
+                      NIRF Median
                     </td>
                     {selectedCodes.map((c) => {
                       const sample = comparisonData.find(
@@ -552,8 +552,8 @@ export default function Compare() {
 
                   {/* Pro Benchmark Row 2: Approved Annual Open Fee */}
                   <tr className="bg-[#F8FAFC]">
-                    <td className="p-4 text-xs font-extrabold uppercase tracking-wider text-[#172554] sticky left-0 bg-[#F8FAFC] border-r border-[#E2E8F0]">
-                      Approved Annual Fee
+                    <td className="p-3 sm:p-4 text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#172554] sticky left-0 bg-[#F8FAFC] border-r border-[#E2E8F0]">
+                      Annual Fee
                     </td>
                     {selectedCodes.map((c) => {
                       const sample = comparisonData.find(
@@ -599,7 +599,7 @@ export default function Compare() {
                         key={branch}
                         className="hover:bg-[#F8FAFC] transition-colors"
                       >
-                        <td className="p-5 text-sm font-bold text-[#172554] sticky left-0 bg-white border-r border-[#E2E8F0]">
+                        <td className="p-3 sm:p-4 text-xs sm:text-sm font-bold text-[#172554] sticky left-0 bg-white border-r border-[#E2E8F0]">
                           {branch}
                         </td>
                         {selectedCodes.map((c) => {
@@ -609,16 +609,13 @@ export default function Compare() {
                               d.branch_name === branch
                           );
                           return (
-                            <td key={c.college_code} className="p-5">
+                            <td key={c.college_code} className="p-3 sm:p-4">
                               {record ? (
-                                <div className="space-y-1">
-                                  <div className="text-xl font-extrabold font-mono text-[#172554] flex items-center gap-1.5">
+                                <div className="space-y-0.5">
+                                  <div className="text-base sm:text-lg font-extrabold font-mono text-[#172554] flex items-center gap-1">
                                     {record.percentile
-                                      ? `${record.percentile.toFixed(2)}`
+                                      ? `${record.percentile.toFixed(2)}%`
                                       : "-"}
-                                    <span className="text-[10px] text-[#64748B] font-medium">
-                                      %ILE
-                                    </span>
                                     {record.is_estimate && (
                                       <span
                                         className="text-[10px] font-semibold bg-[#EEF2FF] text-[#4F46E5] px-1.5 py-0.5 rounded"
@@ -628,23 +625,13 @@ export default function Compare() {
                                       </span>
                                     )}
                                   </div>
-                                  <div className="flex items-center gap-2 text-xs font-medium text-[#64748B]">
-                                    <span className="bg-slate-100 px-2 py-0.5 rounded font-mono">
-                                      Rank:{" "}
-                                      {record.merit_rank
-                                        ? Math.round(
-                                            record.merit_rank
-                                          ).toLocaleString()
-                                        : "N/A"}
-                                    </span>
-                                    <span className="text-[11px]">
-                                      ({record.year} R{record.round_number})
-                                    </span>
+                                  <div className="text-[11px] font-mono text-[#64748B]">
+                                    #{record.merit_rank ? Math.round(record.merit_rank).toLocaleString() : "N/A"} ({record.year} R{record.round_number})
                                   </div>
                                 </div>
                               ) : (
-                                <span className="text-slate-300 font-medium text-sm flex items-center gap-1">
-                                  <X size={14} /> Not offered
+                                <span className="text-slate-300 font-medium text-xs">
+                                  —
                                 </span>
                               )}
                             </td>

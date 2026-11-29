@@ -8,7 +8,6 @@ import {
   Activity,
   ArrowRight,
   BarChart3,
-  Bell,
   Bookmark,
   BookOpenCheck,
   Building2,
@@ -16,7 +15,6 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Code2,
   Compass,
   CreditCard,
   GitCompare,
@@ -35,7 +33,6 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
-  Smartphone,
   Sparkles,
   Trash2,
   User,
@@ -47,7 +44,6 @@ import UpgradeModal from "@/components/UpgradeModal";
 import CommandPalette from "@/components/CommandPalette";
 import { showToast } from "@/components/ui/ToastProvider";
 import {
-  GPAY_NUMBER,
   PlanSession,
   clearStoredPlan,
   getStoredPlan,
@@ -275,7 +271,6 @@ export default function NavigationShell({
   const router = useRouter();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [modalType, setModalType] = useState<
     null | "how-it-works" | "shortlist" | "terms" | "privacy" | "disclaimer"
@@ -638,25 +633,26 @@ export default function NavigationShell({
         }`}
       >
         {/* TOP WORKSPACE HEADER */}
-        <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] px-3 sm:px-5 flex items-center justify-between gap-3 print:hidden">
-          {/* Left: Mobile Logo + Drawer OR Desktop Breadcrumb */}
-          <div className="flex items-center gap-2.5 min-w-0">
+        <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 print:hidden">
+          {/* Left: Mobile/Tablet Menu + Brand OR Breadcrumb */}
+          <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <button
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
-              className="lg:hidden p-2 -ml-1 rounded-lg text-[#172554] hover:bg-[#F8FAFC] cursor-pointer"
+              className="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 -ml-1 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white text-[#172554] cursor-pointer shrink-0"
               aria-label="Toggle navigation menu"
             >
-              {mobileOpen ? <X size={20} /> : <Menu size={20} />}
+              {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+              <span className="hidden sm:inline text-xs font-semibold">Menu</span>
             </button>
-            <Link href="/" className="lg:hidden flex items-center shrink-0">
+            <Link href="/" className="md:hidden flex items-center shrink-0">
               <BrandLogo variant="compact" theme="light" size="sm" />
             </Link>
 
-            {/* Desktop Breadcrumbs */}
+            {/* Tablet & Desktop Breadcrumbs */}
             <nav
               aria-label="Breadcrumb"
-              className="hidden lg:flex items-center gap-1.5 text-xs min-w-0"
+              className="hidden md:flex items-center gap-1.5 text-xs min-w-0"
             >
               <span className="text-[#64748B] font-medium whitespace-nowrap">
                 {crumb.section}
@@ -668,20 +664,20 @@ export default function NavigationShell({
             </nav>
           </div>
 
-          {/* Right: Global Search, Shortlist, Notifications & Profile Menu */}
+          {/* Right: Global Search, Shortlist & Profile Menu */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Global Command Search Trigger */}
             <button
               type="button"
               onClick={() => setCmdOpen(true)}
-              title="Quick Search Colleges & Tools (Ctrl+K)"
+              title="Search colleges or tools (Ctrl+K)"
               className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-[#CBD5E1] text-[#64748B] hover:text-[#172554] transition-all cursor-pointer"
             >
               <Search size={14} className="text-[#4F46E5] shrink-0" />
-              <span className="hidden md:inline text-xs font-medium pr-3">
-                Search colleges or tools...
+              <span className="hidden md:inline text-xs font-medium pr-2">
+                Search...
               </span>
-              <kbd className="hidden sm:inline-flex items-center text-[10px] font-mono font-semibold text-[#64748B] bg-white px-1.5 py-0.5 rounded border border-[#E2E8F0]">
+              <kbd className="hidden lg:inline-flex items-center text-[10px] font-mono font-semibold text-[#64748B] bg-white px-1.5 py-0.5 rounded border border-[#E2E8F0]">
                 Ctrl K
               </kbd>
             </button>
@@ -690,7 +686,7 @@ export default function NavigationShell({
             <button
               type="button"
               onClick={() => setModalType("shortlist")}
-              title="Saved Option Shortlist"
+              title="Saved Shortlist"
               aria-label="Open saved shortlist"
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#1E293B] transition-colors cursor-pointer"
             >
@@ -716,72 +712,12 @@ export default function NavigationShell({
               </span>
             </button>
 
-            {/* Notifications Dropdown (Real System Status Only) */}
-            <div className="relative hidden sm:block">
-              <button
-                type="button"
-                onClick={() => {
-                  setNotifOpen((p) => !p);
-                  setProfileOpen(false);
-                }}
-                aria-label="Workspace notifications"
-                className="relative p-2 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#64748B] hover:text-[#172554] transition-colors cursor-pointer"
-              >
-                <Bell size={15} />
-                <span className="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-[#4F46E5]" />
-              </button>
-              {notifOpen && (
-                <>
-                  <div
-                    className="fixed inset-0 z-40"
-                    onClick={() => setNotifOpen(false)}
-                  />
-                  <div className="animate-fade-in absolute right-0 top-11 w-80 bg-white rounded-2xl border border-[#E2E8F0] shadow-xl p-3 z-50 space-y-2">
-                    <div className="px-2 py-1 flex items-center justify-between border-b border-[#E2E8F0] pb-2">
-                      <span className="text-xs font-bold text-[#172554]">
-                        Workspace Status
-                      </span>
-                      <span className="text-[10px] font-mono font-semibold text-[#4F46E5] bg-[#EEF2FF] px-2 py-0.5 rounded-full">
-                        LIVE DATA
-                      </span>
-                    </div>
-                    <div className="space-y-1.5 text-xs">
-                      <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]/80">
-                        <div className="font-semibold text-[#172554]">
-                          2023–2026 CAP Rounds 1–4 Active
-                        </div>
-                        <div className="text-[11px] text-[#64748B] mt-0.5">
-                          198,336 verified cutoff records across 400 Maharashtra colleges.
-                        </div>
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]/80">
-                        <div className="font-semibold text-[#172554]">
-                          {authSession
-                            ? `Cloud Sync Active (${authSession.user.email})`
-                            : "Sign in to Cloud-Sync Shortlist"}
-                        </div>
-                        <div className="text-[11px] text-[#64748B] mt-0.5">
-                          {bookmarks.length} shortlisted college(s) • Plan:{" "}
-                          <strong className="uppercase text-[#4F46E5]">
-                            {planSession.plan}
-                          </strong>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-
             {/* Profile Menu / Sign In */}
             {authSession ? (
               <div className="relative">
                 <button
                   type="button"
-                  onClick={() => {
-                    setProfileOpen((p) => !p);
-                    setNotifOpen(false);
-                  }}
+                  onClick={() => setProfileOpen((p) => !p)}
                   className="flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] transition-colors cursor-pointer"
                 >
                   {authSession.user.avatar_url ? (
@@ -897,13 +833,13 @@ export default function NavigationShell({
                   <X size={20} />
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto p-4 space-y-5">
+              <div className="flex-1 overflow-y-auto p-3.5 space-y-4">
                 {NAV_GROUPS.map((group) => (
-                  <div key={group.title} className="space-y-1.5">
-                    <div className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
+                  <div key={group.title} className="space-y-1">
+                    <div className="px-2.5 text-[10px] font-bold uppercase tracking-wider text-[#64748B]">
                       {group.title}
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-0.5">
                       {group.items.map((item) => {
                         const active = item.match(pathname);
                         const Icon = item.icon;
@@ -912,32 +848,25 @@ export default function NavigationShell({
                             key={item.href}
                             href={item.href}
                             onClick={() => setMobileOpen(false)}
-                            className={`flex items-center justify-between px-3 py-2.5 rounded-xl transition-colors ${
+                            className={`flex items-center justify-between px-3 py-2 rounded-xl transition-colors ${
                               active
                                 ? "bg-[#EEF2FF] text-[#4F46E5] font-semibold"
-                                : "text-[#1E293B] hover:bg-[#F8FAFC]"
+                                : "text-[#1E293B] hover:bg-[#F8FAFC] font-medium"
                             }`}
                           >
-                            <span className="flex items-center gap-3 min-w-0">
+                            <span className="flex items-center gap-2.5 min-w-0">
                               <Icon
                                 size={17}
                                 className={
                                   active ? "text-[#4F46E5]" : "text-[#64748B]"
                                 }
                               />
-                              <span className="min-w-0">
-                                <span className="block text-sm leading-tight">
-                                  {item.label}
-                                </span>
-                                {item.desc && (
-                                  <span className="block text-[11px] text-[#64748B] font-normal">
-                                    {item.desc}
-                                  </span>
-                                )}
+                              <span className="text-[13px] truncate">
+                                {item.label}
                               </span>
                             </span>
                             {item.badge && (
-                              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#4F46E5]">
+                              <span className="text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md bg-[#EEF2FF] text-[#4F46E5]">
                                 {item.badge}
                               </span>
                             )}
@@ -953,12 +882,12 @@ export default function NavigationShell({
                     <Link
                       href="/admin"
                       onClick={() => setMobileOpen(false)}
-                      className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#172554] text-white text-sm font-semibold"
+                      className="flex items-center justify-between px-3 py-2 rounded-xl bg-[#172554] text-white text-xs font-semibold"
                     >
                       <span className="flex items-center gap-2.5">
-                        <ShieldCheck size={17} /> Admin &amp; Security Console
+                        <ShieldCheck size={16} /> Admin Console
                       </span>
-                      <span className="text-[10px] font-mono uppercase bg-[#4F46E5] px-2 py-0.5 rounded">
+                      <span className="text-[9px] font-mono uppercase bg-[#4F46E5] px-1.5 py-0.5 rounded">
                         {userRole}
                       </span>
                     </Link>
@@ -966,15 +895,15 @@ export default function NavigationShell({
                 )}
               </div>
 
-              <div className="p-4 border-t border-[#E2E8F0] space-y-2 shrink-0 bg-[#F8FAFC]">
+              <div className="p-3.5 border-t border-[#E2E8F0] grid grid-cols-2 gap-2 shrink-0 bg-[#F8FAFC]">
                 <Link
                   href="/login"
                   onClick={() => setMobileOpen(false)}
-                  className="block w-full text-center py-2.5 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#172554]"
+                  className="text-center py-2.5 px-2 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#172554] truncate"
                 >
                   {authSession
-                    ? `Signed in: ${authSession.user.full_name}`
-                    : "Sign In with Google"}
+                    ? authSession.user.full_name.split(" ")[0]
+                    : "Sign In"}
                 </Link>
                 <button
                   type="button"
@@ -982,9 +911,9 @@ export default function NavigationShell({
                     setMobileOpen(false);
                     setUpgradeOpen(true);
                   }}
-                  className="w-full py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold cursor-pointer"
+                  className="py-2.5 px-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold cursor-pointer truncate"
                 >
-                  {proActive ? "Manage Pro Pass" : "Unlock CAP Pro • ₹199"}
+                  {proActive ? "Pro Active" : "Unlock Pro • ₹199"}
                 </button>
               </div>
             </div>
@@ -995,9 +924,9 @@ export default function NavigationShell({
         <main className="flex-1 flex flex-col min-w-0">{children}</main>
 
         {/* COMPACT ENTERPRISE FOOTER */}
-        <footer className="bg-white border-t border-[#E2E8F0] py-6 pb-24 md:pb-6 text-xs text-[#64748B] print:hidden">
-          <div className="max-w-7xl mx-auto px-5 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-            <div className="flex flex-wrap items-center gap-3">
+        <footer className="bg-white border-t border-[#E2E8F0] py-5 pb-24 md:pb-5 text-xs text-[#64748B] print:hidden">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <BrandLogo variant="compact" theme="light" size="sm" />
               <span className="text-[#CBD5E1]">|</span>
               <span>
@@ -1005,10 +934,6 @@ export default function NavigationShell({
                 <Link href="/about" className="font-semibold text-[#172554] hover:text-[#4F46E5]">
                   Arsh Shaikh
                 </Link>
-              </span>
-              <span className="hidden sm:inline text-[#CBD5E1]">•</span>
-              <span className="hidden sm:inline font-mono text-[#172554]">
-                GPay {GPAY_NUMBER}
               </span>
             </div>
 
@@ -1283,7 +1208,7 @@ export default function NavigationShell({
         aria-label="Mobile quick navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] shadow-[0_-4px_16px_rgba(23,37,84,0.05)] pb-safe print:hidden"
       >
-        <div className="grid grid-cols-5 h-16 px-1">
+        <div className="grid grid-cols-5 h-15 px-1">
           {[
             {
               href: "/all-india",
@@ -1292,6 +1217,12 @@ export default function NavigationShell({
               active: pathname.startsWith("/all-india"),
             },
             { href: "/", label: "MHT-CET", icon: Compass, active: pathname === "/" },
+            {
+              href: "/option-form",
+              label: "Options",
+              icon: ListOrdered,
+              active: pathname.startsWith("/option-form"),
+            },
             { href: "/map", label: "Map", icon: MapPin, active: pathname.startsWith("/map") },
           ].map((tab) => {
             const Icon = tab.icon;
@@ -1305,11 +1236,11 @@ export default function NavigationShell({
                 }`}
               >
                 <span
-                  className={`p-1.5 rounded-xl transition-colors ${
+                  className={`p-1 rounded-xl transition-colors ${
                     tab.active ? "bg-[#EEF2FF]" : ""
                   }`}
                 >
-                  <Icon size={18} />
+                  <Icon size={17} />
                 </span>
                 <span>{tab.label}</span>
               </Link>
@@ -1324,34 +1255,14 @@ export default function NavigationShell({
             }`}
           >
             <span
-              className={`p-1.5 rounded-xl transition-colors ${
+              className={`p-1 rounded-xl transition-colors ${
                 mobileOpen ? "bg-[#EEF2FF]" : ""
               }`}
             >
-              <LayoutGrid size={18} />
+              <LayoutGrid size={17} />
             </span>
-            <span>Tools</span>
+            <span>More</span>
           </button>
-
-          <Link
-            href="/login"
-            onClick={() => setMobileOpen(false)}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
-              pathname.startsWith("/login") ? "text-[#4F46E5]" : "text-[#64748B]"
-            }`}
-          >
-            <span
-              className={`relative p-1.5 rounded-xl transition-colors ${
-                pathname.startsWith("/login") ? "bg-[#EEF2FF]" : ""
-              }`}
-            >
-              <User size={18} />
-              {authSession && (
-                <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-emerald-500 ring-2 ring-white" />
-              )}
-            </span>
-            <span>{authSession ? "Account" : "Login"}</span>
-          </Link>
         </div>
       </nav>
 

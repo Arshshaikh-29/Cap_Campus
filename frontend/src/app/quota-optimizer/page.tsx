@@ -308,16 +308,16 @@ export default function QuotaOptimizerPage() {
   );
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-10 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
           <div className="space-y-1 max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172554]">
-              Multi-Quota &amp; TFWS Seat Unlocker
+              Quota &amp; TFWS Unlocker
             </h1>
             <p className="text-xs sm:text-sm text-[#64748B]">
-              Scan Home University (70%), Ladies (30%), TFWS zero-tuition, EWS, and Minority pools at once.
+              Scan Home University (70%), Ladies (30%), TFWS zero-tuition, EWS &amp; Minority seats.
             </p>
           </div>
           {!proActive && (
@@ -329,15 +329,15 @@ export default function QuotaOptimizerPage() {
                   "Unlock all hidden Home-Univ, Ladies 30% & TFWS Zero-Tuition Choice Codes"
                 )
               }
-              className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-5 py-3 rounded-xl shadow-sm flex items-center gap-2 cursor-pointer shrink-0"
+              className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shrink-0"
             >
-              <Crown size={15} /> Unlock All Quota Seats • ₹199
+              <Crown size={14} /> Unlock Pro • ₹199
             </button>
           )}
         </div>
 
         {/* Config Card */}
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-xs p-6 sm:p-8 space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             {/* Score */}
             <div className="md:col-span-3 space-y-2">
@@ -578,54 +578,42 @@ export default function QuotaOptimizerPage() {
         {data && (
           <div className="space-y-6">
             {/* KPI Strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#172554] text-white rounded-2xl p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
-                  Quota Advantages Found
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-[#172554] text-white rounded-2xl p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
+                  Quota Matches
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums mt-1">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums mt-1">
                   {data.summary.total_opportunities}
                 </div>
-                <div className="text-[11px] text-slate-300 mt-1">
-                  vs {data.student.base_category} State cutoff
-                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                  Newly Unlocked Colleges
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                  Newly Unlocked
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
                   {data.summary.newly_unlocked_colleges}
                 </div>
-                <div className="text-[11px] text-[#64748B] mt-1">
-                  Missed in State pool, cleared here
-                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
-                  TFWS Zero-Tuition Seats
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+                  TFWS ₹0 Tuition
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
                   {data.summary.tfws_zero_tuition_seats}
                 </div>
-                <div className="text-[11px] text-[#64748B] mt-1">
-                  100% Tuition Fee Waiver codes
-                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                  Max Quota Advantage
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Max Advantage
                 </div>
-                <div className="text-2xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
+                <div className="text-xl sm:text-2xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
                   {data.summary.max_verified_4yr_savings_inr > 0
-                    ? `₹${(data.summary.max_verified_4yr_savings_inr / 100000).toFixed(2)}L Saved`
-                    : `-${Number(data.summary.max_cutoff_advantage_pct || 0).toFixed(2)} %ile`}
-                </div>
-                <div className="text-[11px] text-[#64748B] mt-1">
-                  Up to {Number(data.summary.max_cutoff_advantage_pct || 0).toFixed(2)}% easier cutoff
+                    ? `₹${(data.summary.max_verified_4yr_savings_inr / 100000).toFixed(2)}L`
+                    : `-${Number(data.summary.max_cutoff_advantage_pct || 0).toFixed(2)}%`}
                 </div>
               </div>
             </div>
@@ -836,8 +824,7 @@ export default function QuotaOptimizerPage() {
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
                       Reveal every official Home-University, 30% Ladies, EWS, and TFWS 100%-waiver Choice Code for{" "}
-                      <strong className="text-white font-mono">₹199</strong> one-time (GPay{" "}
-                      <strong className="text-white font-mono">{GPAY_NUMBER}</strong>).
+                      <strong className="text-white font-mono">₹199</strong> one-time.
                     </p>
                     <button
                       type="button"

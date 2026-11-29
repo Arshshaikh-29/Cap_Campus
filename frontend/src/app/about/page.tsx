@@ -43,17 +43,16 @@ const HIGHLIGHTS = [
 
 export default function AboutPage() {
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-10 px-4 sm:px-6">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <div className="bg-[#172554] text-white rounded-2xl p-7 sm:p-9 flex flex-col sm:flex-row gap-6 items-start sm:items-center justify-between">
-          <div className="space-y-3">
+    <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-4xl mx-auto space-y-5">
+        <div className="bg-[#172554] text-white rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row gap-5 items-start sm:items-center justify-between">
+          <div className="space-y-2.5">
             <BrandLogo variant="primary" theme="dark" size="md" />
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
               Built by Arsh Shaikh
             </h1>
             <p className="text-xs sm:text-sm text-slate-300 max-w-lg leading-relaxed">
-              Data-driven MHT-CET college prediction and CAP Option Form guidance
-              for Maharashtra engineering aspirants.
+              Engineering admission intelligence across All-India JoSAA/CSAB, MoE NIRF, and State CAP counselling.
             </p>
             <div className="flex flex-wrap gap-2.5 pt-1">
               <a
@@ -64,23 +63,23 @@ export default function AboutPage() {
                 rel="noopener noreferrer"
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold inline-flex items-center gap-1.5"
               >
-                <MessageCircle size={14} /> WhatsApp {GPAY_NUMBER}
+                <MessageCircle size={14} /> WhatsApp Support
               </a>
               <Link
-                href="/?start=1"
-                className="px-4 py-2 rounded-xl bg-white text-[#172554] hover:bg-[#EEF2FF] text-xs font-semibold inline-flex items-center gap-1.5"
+                href="/all-india"
+                className="px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-1.5"
               >
-                Open Predictor <ArrowRight size={14} />
+                All-India Hub <ArrowRight size={14} />
               </Link>
             </div>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           {HIGHLIGHTS.map((h) => (
             <div
               key={h.title}
-              className="bg-white rounded-2xl border border-[#E2E8F0] p-5 flex items-start gap-3.5"
+              className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 flex items-start gap-3.5"
             >
               <div className="w-9 h-9 rounded-xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center shrink-0">
                 <h.icon size={18} />
@@ -93,23 +92,6 @@ export default function AboutPage() {
               </div>
             </div>
           ))}
-        </div>
-
-        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <div className="text-sm font-bold text-[#172554]">
-              CAP Compass Pro Pass
-            </div>
-            <p className="text-xs text-[#64748B] mt-0.5">
-              One-time ₹199 pass via Instant UPI or GPay ({GPAY_NUMBER}).
-            </p>
-          </div>
-          <Link
-            href="/pricing"
-            className="px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
-          >
-            <Sparkles size={14} /> View Plans
-          </Link>
         </div>
       </div>
     </div>

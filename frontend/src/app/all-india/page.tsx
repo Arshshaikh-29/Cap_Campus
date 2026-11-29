@@ -585,28 +585,25 @@ export default function AllIndiaHubPage() {
   };
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-8 sm:py-10 px-4 sm:px-6 animate-fade-in">
-      <div className="max-w-7xl mx-auto space-y-7">
+    <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6 animate-fade-in">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Page Header */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[#4F46E5] bg-[#EEF2FF] border border-[#4F46E5]/15 px-3 py-1 rounded-full">
-              <Globe size={12} /> Official Sources: JoSAA • CSAB • MoE NIRF 2025 • 28 States
-            </div>
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
+          <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172554]">
-              All-India Engineering Workspace
+              All-India Engineering Hub
             </h1>
             <p className="text-xs sm:text-sm text-[#64748B]">
               {stats
-                ? `${Number(stats.total_josaa_records).toLocaleString()} official JoSAA 2023–2025 cutoffs across ${stats.total_josaa_institutes} IITs, NITs, IIITs & GFTIs + NIRF Top 100.`
-                : "Official JoSAA/CSAB 2023–2025 cutoffs, R1→R6 Drop Radar, Side-by-Side Compare, and 28 State Portals."}
+                ? `${Number(stats.total_josaa_records).toLocaleString()} official JoSAA cutoffs across ${stats.total_josaa_institutes} IITs, NITs, IIITs & GFTIs + NIRF Top 100.`
+                : "Official JoSAA/CSAB cutoffs, R1→R6 Drop Radar, Compare & 28 State Portals."}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <Link
               href="/map?scope=india"
-              className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-[#E2E8F0] text-xs font-semibold text-[#172554] flex items-center gap-1.5 shadow-2xs"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-[#E2E8F0] text-xs font-semibold text-[#172554] flex items-center gap-1.5"
             >
               <MapPin size={14} className="text-[#4F46E5]" /> India Map
             </Link>
@@ -619,9 +616,9 @@ export default function AllIndiaHubPage() {
                     "Unlock full All-India JoSAA/CSAB Predictor, 60-Choice Auditor, Drop Radar + CAP Pro"
                   )
                 }
-                className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 shadow-xs cursor-pointer"
+                className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
               >
-                <Crown size={14} /> Unlock Pro (₹199)
+                <Crown size={14} /> Unlock Pro • ₹199
               </button>
             )}
           </div>
@@ -877,19 +874,19 @@ export default function AllIndiaHubPage() {
 
               <div className="md:col-span-5 space-y-1.5">
                 <span className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                  Family Income (MoE IIT/NIT Fee Remission)
+                  Family Income (MoE Fee Waiver)
                 </span>
                 <div className="grid grid-cols-3 gap-1 bg-slate-100 p-1 rounded-xl border border-[#E2E8F0]">
                   {[
-                    { id: "below_1l", label: "< ₹1L (100% Off)" },
-                    { id: "1l_to_5l", label: "₹1–5L (67% Off)" },
-                    { id: "above_5l", label: "> ₹5 Lakh" },
+                    { id: "below_1l", label: "< ₹1L (100%)" },
+                    { id: "1l_to_5l", label: "₹1–5L (67%)" },
+                    { id: "above_5l", label: "> ₹5L" },
                   ].map((inc) => (
                     <button
                       key={inc.id}
                       type="button"
                       onClick={() => setIncomeBracket(inc.id as any)}
-                      className={`py-2 rounded-lg text-[11px] font-bold cursor-pointer ${
+                      className={`py-2 px-1 rounded-lg text-[11px] font-bold cursor-pointer truncate ${
                         incomeBracket === inc.id
                           ? "bg-[#4F46E5] text-white"
                           : "text-[#64748B]"
@@ -975,38 +972,13 @@ export default function AllIndiaHubPage() {
               </div>
             </div>
 
-            <div className="pt-3 border-t border-[#E2E8F0] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3 text-xs text-[#64748B]">
-                <ShieldCheck size={15} className="text-[#4F46E5] shrink-0" />
-                <span>
-                  Verified against official{" "}
-                  <a
-                    href="https://josaa.nic.in"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#172554] font-semibold hover:underline"
-                  >
-                    josaa.nic.in
-                  </a>{" "}
-                  &amp;{" "}
-                  <a
-                    href="https://csab.nic.in"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#172554] font-semibold hover:underline"
-                  >
-                    csab.nic.in
-                  </a>{" "}
-                  OR-CR archives.
-                </span>
-              </div>
-
+            <div className="pt-3 border-t border-[#E2E8F0] flex justify-end">
               {section === "predictor" ? (
                 <button
                   type="button"
                   disabled={loading}
                   onClick={() => runAllIndiaSearch()}
-                  className="px-7 py-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:bg-slate-300 text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 shadow-xs"
+                  className="w-full sm:w-auto px-7 py-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:bg-slate-300 text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                 >
                   {loading ? (
                     <RefreshCw size={16} className="animate-spin" />
@@ -1020,7 +992,7 @@ export default function AllIndiaHubPage() {
                   type="button"
                   disabled={dropsLoading}
                   onClick={() => runDropRadar()}
-                  className="px-7 py-3.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:bg-slate-300 text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 shadow-xs"
+                  className="w-full sm:w-auto px-7 py-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] disabled:bg-slate-300 text-white font-bold text-sm inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs"
                 >
                   {dropsLoading ? (
                     <RefreshCw size={16} className="animate-spin" />
@@ -1046,54 +1018,52 @@ export default function AllIndiaHubPage() {
         {section === "predictor" && predData && (
           <div className="space-y-6">
             {/* KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-[#172554] text-white rounded-2xl p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-[#172554] text-white rounded-2xl p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
                   All-India Matches
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums mt-1">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums mt-1">
                   {predData.summary.total_matches}
                 </div>
-                <div className="text-[11px] text-slate-300 mt-1 font-mono truncate">
-                  {predData.student.rank_basis_label}: #
-                  {Number(predData.student.effective_comparison_rank).toLocaleString()}
+                <div className="text-[11px] text-slate-300 mt-0.5 font-mono truncate">
+                  #{Number(predData.student.effective_comparison_rank).toLocaleString()}
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                  Safe &amp; Target Seats
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                  Safe &amp; Target
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
                   {predData.summary.safe_count + predData.summary.target_count}
                 </div>
-                <div className="text-[11px] text-[#64748B] mt-1">
-                  {predData.summary.safe_count} Safe • {predData.summary.target_count} Target •{" "}
-                  {predData.summary.dream_count} Dream
+                <div className="text-[11px] text-[#64748B] mt-0.5 truncate">
+                  {predData.summary.safe_count} Safe • {predData.summary.target_count} Target
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
-                  50% Home-State Quota
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+                  Home State (50%)
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
                   {predData.summary.home_state_quota_matches}
                 </div>
-                <div className="text-[11px] text-[#64748B] mt-1">
-                  Home State: {predData.student.home_state}
+                <div className="text-[11px] text-[#64748B] mt-0.5 truncate">
+                  {predData.student.home_state}
                 </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
-                  Female Supernumerary
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Female Pool (20%)
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
                   {predData.summary.female_supernumerary_matches}
                 </div>
-                <div className="text-[11px] text-[#64748B] mt-1">
-                  20% supernumerary seats
+                <div className="text-[11px] text-[#64748B] mt-0.5 truncate">
+                  Supernumerary
                 </div>
               </div>
             </div>
@@ -1343,26 +1313,26 @@ export default function AllIndiaHubPage() {
                         )}
                       </div>
 
-                      <div className="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-[#E2E8F0]">
-                        <div className="grid grid-cols-2 gap-2.5">
-                          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-right">
+                      <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end border-t lg:border-t-0 pt-3 lg:pt-0 border-[#E2E8F0]">
+                        <div className="grid grid-cols-2 gap-2 flex-1 sm:flex-initial">
+                          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-right">
                             <div className="text-[10px] font-bold uppercase text-[#64748B]">
                               {m.year || 2025} Closing
                             </div>
-                            <div className="text-base font-extrabold font-mono text-[#172554]">
+                            <div className="text-sm sm:text-base font-extrabold font-mono text-[#172554]">
                               #{Number(m.closing_rank).toLocaleString()}
                             </div>
-                            <div className="text-[11px] font-mono text-[#64748B]">
+                            <div className="text-[10px] font-mono text-[#64748B]">
                               OR: #{Number(m.opening_rank || 0).toLocaleString()}
                             </div>
                           </div>
 
-                          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3.5 py-2 text-right">
+                          <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl px-3 py-2 text-right">
                             <div className="text-[10px] font-bold uppercase text-[#64748B]">
-                              Rank Margin
+                              Margin
                             </div>
                             <div
-                              className={`text-base font-extrabold font-mono ${
+                              className={`text-sm sm:text-base font-extrabold font-mono ${
                                 (m.margin_ranks ?? 0) >= 0
                                   ? "text-emerald-600"
                                   : "text-rose-600"
@@ -1371,39 +1341,39 @@ export default function AllIndiaHubPage() {
                               {(m.margin_ranks ?? 0) >= 0 ? "+" : ""}
                               {Number(m.margin_ranks || 0).toLocaleString()}
                             </div>
-                            <div className="text-[11px] font-mono text-[#4F46E5]">
+                            <div className="text-[10px] font-mono text-[#4F46E5]">
                               {m.quota} Pool
                             </div>
                           </div>
                         </div>
 
                         {viewMode === "choices" && (
-                          <div className="inline-flex flex-col sm:flex-row items-center gap-1">
+                          <div className="inline-flex items-center gap-1">
                             <button
                               type="button"
                               onClick={() => moveChoice(idx, -1)}
                               disabled={idx === 0}
-                              className="p-1.5 rounded-lg border border-[#E2E8F0] hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                              className="p-2 rounded-lg border border-[#E2E8F0] hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
                               title="Move Up"
                             >
-                              <ArrowUp size={13} />
+                              <ArrowUp size={14} />
                             </button>
                             <button
                               type="button"
                               onClick={() => moveChoice(idx, 1)}
                               disabled={idx === editableChoices.length - 1}
-                              className="p-1.5 rounded-lg border border-[#E2E8F0] hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                              className="p-2 rounded-lg border border-[#E2E8F0] hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
                               title="Move Down"
                             >
-                              <ArrowDown size={13} />
+                              <ArrowDown size={14} />
                             </button>
                             <button
                               type="button"
                               onClick={() => removeChoice(idx)}
-                              className="p-1.5 rounded-lg border border-[#E2E8F0] hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                              className="p-2 rounded-lg border border-[#E2E8F0] hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
                               title="Remove"
                             >
-                              <Trash2 size={13} />
+                              <Trash2 size={14} />
                             </button>
                           </div>
                         )}
@@ -1459,9 +1429,8 @@ export default function AllIndiaHubPage() {
                       <h3 className="text-xl sm:text-2xl font-extrabold">
                         Unlock Full All-India JoSAA + State CAP Pro Pass
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-300 max-w-xl mx-auto">
-                        One-time <strong className="font-mono text-white">₹199</strong> pass (GPay{" "}
-                        <strong className="font-mono text-white">{GPAY_NUMBER}</strong>) unlocks all All-India predictions, 60-choice JoSAA Auditor, R1→R6/CSAB Radar, 4-Institute Compare, and Maharashtra CAP Pro.
+                      <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
+                        One-time <strong className="font-mono text-white">₹199</strong> pass unlocks all All-India predictions, 60-choice JoSAA Auditor, R1→R6/CSAB Radar, 4-Institute Compare, and Maharashtra CAP Pro.
                       </p>
                       <button
                         type="button"
@@ -1501,38 +1470,29 @@ export default function AllIndiaHubPage() {
 
             {dropsData && (
               <div className="space-y-5">
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="bg-[#172554] text-white rounded-2xl p-5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
-                      Round 6 FLOAT Unlocks
+                <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+                  <div className="bg-[#172554] text-white rounded-2xl p-3.5 sm:p-5">
+                    <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
+                      R6 Unlocks
                     </div>
-                    <div className="text-3xl font-extrabold font-mono mt-1">
+                    <div className="text-xl sm:text-3xl font-extrabold font-mono mt-1">
                       {dropsData.summary.total_round6_unlocks}
                     </div>
-                    <div className="text-[11px] text-slate-300 mt-1">
-                      Missed in R1, unlocked by final round
-                    </div>
                   </div>
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
-                      CSAB Special Watchlist
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 sm:p-5">
+                    <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
+                      CSAB Targets
                     </div>
-                    <div className="text-3xl font-extrabold font-mono text-[#172554] mt-1">
+                    <div className="text-xl sm:text-3xl font-extrabold font-mono text-[#172554] mt-1">
                       {dropsData.summary.total_csab_watchlist}
                     </div>
-                    <div className="text-[11px] text-[#64748B] mt-1">
-                      Prime spot-vacancy NIT/IIIT targets
-                    </div>
                   </div>
-                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                      Max R1 &rarr; R6 Shift
+                  <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 sm:p-5">
+                    <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                      Max Shift
                     </div>
-                    <div className="text-3xl font-extrabold font-mono text-[#172554] mt-1">
+                    <div className="text-xl sm:text-3xl font-extrabold font-mono text-[#172554] mt-1">
                       +{Number(dropsData.summary.max_rank_relaxation || 0).toLocaleString()}
-                    </div>
-                    <div className="text-[11px] text-[#64748B] mt-1">
-                      Ranks relaxed from Round 1 to Round 6
                     </div>
                   </div>
                 </div>
@@ -1824,19 +1784,19 @@ export default function AllIndiaHubPage() {
             {compareData && compareData.institutes?.length > 0 && (
               <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden shadow-xs">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[740px]">
+                  <table className="w-full text-left border-collapse min-w-[500px] sm:min-w-[720px]">
                     <thead>
                       <tr className="bg-[#172554] text-white text-xs">
-                        <th className="p-4 font-bold w-60 sticky left-0 bg-[#172554]">
-                          Benchmark / Program
+                        <th className="p-2.5 sm:p-4 font-bold w-32 sm:w-56 sticky left-0 z-10 bg-[#172554] text-[11px] sm:text-xs">
+                          Program
                         </th>
                         {compareData.institutes.map((inst: any) => (
                           <th
                             key={inst.code}
-                            className="p-4 font-semibold min-w-[210px] border-l border-white/10"
+                            className="p-2.5 sm:p-4 font-semibold min-w-[160px] sm:min-w-[205px] border-l border-white/10"
                           >
                             <div className="text-[10px] font-mono text-[#C7D2FE] uppercase">
-                              {inst.institute_type} • {inst.city}, {inst.state}
+                              {inst.institute_type} • {inst.city}
                             </div>
                             <div className="text-xs font-bold mt-0.5 line-clamp-2">
                               {inst.name}
@@ -1847,11 +1807,11 @@ export default function AllIndiaHubPage() {
                     </thead>
                     <tbody className="divide-y divide-[#E2E8F0] text-xs">
                       <tr className="bg-[#EEF2FF]/50">
-                        <td className="p-4 font-extrabold text-[#172554] sticky left-0 bg-[#EEF2FF]">
-                          MoE NIRF 2025 Rank
+                        <td className="p-2.5 sm:p-4 font-extrabold text-[#172554] sticky left-0 bg-[#EEF2FF] text-[11px] sm:text-xs">
+                          NIRF 2025
                         </td>
                         {compareData.institutes.map((inst: any) => (
-                          <td key={`nr-${inst.code}`} className="p-4 font-mono font-bold">
+                          <td key={`nr-${inst.code}`} className="p-2.5 sm:p-4 font-mono font-bold">
                             {inst.nirf_rank ? (
                               <a
                                 href={inst.nirf_pdf_url || "https://www.nirfindia.org"}
@@ -1859,53 +1819,50 @@ export default function AllIndiaHubPage() {
                                 rel="noopener noreferrer"
                                 className="text-[#4F46E5] hover:underline inline-flex items-center gap-1"
                               >
-                                #{inst.nirf_rank} India ({inst.nirf_score}) <ExternalLink size={10} />
+                                #{inst.nirf_rank} ({inst.nirf_score}) <ExternalLink size={10} />
                               </a>
                             ) : (
-                              <span className="text-[#64748B]">Outside Top 100</span>
+                              <span className="text-[#64748B]">—</span>
                             )}
                           </td>
                         ))}
                       </tr>
                       <tr className="bg-[#F8FAFC]">
-                        <td className="p-4 font-extrabold text-[#172554] sticky left-0 bg-[#F8FAFC]">
-                          Net Annual Tuition
+                        <td className="p-2.5 sm:p-4 font-extrabold text-[#172554] sticky left-0 bg-[#F8FAFC] text-[11px] sm:text-xs">
+                          Net Tuition
                         </td>
                         {compareData.institutes.map((inst: any) => (
-                          <td key={`fee-${inst.code}`} className="p-4 font-mono">
+                          <td key={`fee-${inst.code}`} className="p-2.5 sm:p-4 font-mono">
                             {inst.net_annual_tuition_inr != null ? (
                               <div>
                                 <span className="font-extrabold text-emerald-700">
-                                  ₹{(inst.net_annual_tuition_inr / 1000).toFixed(0)}k / yr
+                                  ₹{(inst.net_annual_tuition_inr / 1000).toFixed(0)}k/yr
                                 </span>
                                 <div className="text-[10px] font-sans text-[#64748B]">
                                   {inst.waiver_label}
                                 </div>
                               </div>
                             ) : (
-                              <span className="font-sans text-[#64748B]">
-                                Institute Schedule
-                              </span>
+                              <span className="font-sans text-[#64748B]">—</span>
                             )}
                           </td>
                         ))}
                       </tr>
                       {compareData.branches.map((br: string) => (
                         <tr key={br} className="hover:bg-[#F8FAFC]">
-                          <td className="p-4 font-bold text-[#172554] sticky left-0 bg-white border-r border-[#E2E8F0]">
+                          <td className="p-2.5 sm:p-4 font-bold text-[#172554] sticky left-0 bg-white border-r border-[#E2E8F0] text-[11px] sm:text-xs">
                             {br}
                           </td>
                           {compareData.institutes.map((inst: any) => {
                             const cell = compareData.matrix?.[br]?.[inst.code];
                             return (
-                              <td key={`${br}-${inst.code}`} className="p-4 font-mono">
+                              <td key={`${br}-${inst.code}`} className="p-2.5 sm:p-4 font-mono">
                                 {cell ? (
                                   <div>
-                                    <div className="text-sm font-extrabold text-[#172554]">
+                                    <div className="text-xs sm:text-sm font-extrabold text-[#172554]">
                                       #{Number(cell.closing_rank).toLocaleString()}
                                     </div>
                                     <div className="text-[10px] text-[#64748B]">
-                                      OR #{Number(cell.opening_rank).toLocaleString()} •{" "}
                                       {cell.quota} R{cell.round}
                                     </div>
                                   </div>
@@ -1982,16 +1939,57 @@ export default function AllIndiaHubPage() {
               </div>
             </div>
 
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
+            {/* Mobile Card List (< md) */}
+            <div className="md:hidden space-y-2.5">
+              {filteredNirf.map((r) => (
+                <div
+                  key={r.nirf_id}
+                  className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-[#172554] text-white">
+                        #{r.nirf_rank}
+                      </span>
+                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[#EEF2FF] text-[#4F46E5]">
+                        {r.institute_type}
+                      </span>
+                    </div>
+                    <span className="font-mono text-xs font-bold text-[#172554]">
+                      Score {Number(r.nirf_score).toFixed(2)}
+                    </span>
+                  </div>
+                  <div className="font-bold text-sm text-[#172554] leading-snug">
+                    {r.institute_name}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-1 text-xs">
+                    <span className="text-[#64748B] truncate">
+                      {r.city}, <strong className="text-[#1E293B]">{r.state}</strong>
+                    </span>
+                    <a
+                      href={r.pdf_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF2FF] text-[#4F46E5] font-semibold shrink-0"
+                    >
+                      <FileText size={11} /> PDF <ExternalLink size={10} />
+                    </a>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tablet & Desktop Table (>= md) */}
+            <div className="hidden md:block bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[740px]">
+                <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-[#172554] text-white text-[11px] font-bold uppercase tracking-wider">
                       <th className="py-3.5 px-4 w-24">NIRF #</th>
-                      <th className="py-3.5 px-4">Institution &amp; Official ID</th>
+                      <th className="py-3.5 px-4">Institution &amp; ID</th>
                       <th className="py-3.5 px-4">City &amp; State</th>
                       <th className="py-3.5 px-4 text-right">MoE Score</th>
-                      <th className="py-3.5 px-4 text-right">Submitted Data PDF</th>
+                      <th className="py-3.5 px-4 text-right">Official PDF</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E2E8F0] text-xs">

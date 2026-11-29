@@ -516,30 +516,30 @@ export default function OptionFormBuilderPage() {
     : Math.max(serverLockedCount, choices.length - visibleChoices.length);
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-10 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Page Header */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-3.5">
           <div className="space-y-1 max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172554]">
-              Smart Option Form &amp; Mistake Auditor
+              Option Form &amp; Mistake Auditor
             </h1>
             <p className="text-xs sm:text-sm text-[#64748B]">
-              Generate Dream &rarr; Target &rarr; Safe DTE preferences, audit ordering blunders, and inject TFWS zero-tuition codes.
+              Build ordered DTE preferences, audit blunders, and inject TFWS zero-tuition codes.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 print:hidden">
             <button
               type="button"
               onClick={importShortlistForAudit}
-              className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-[#E2E8F0] text-xs font-semibold text-[#172554] flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-[#E2E8F0] text-xs font-semibold text-[#172554] flex items-center gap-1.5 cursor-pointer"
             >
               <Bookmark size={14} className="text-[#4F46E5]" /> Audit Shortlist
             </button>
             <button
               type="button"
               onClick={loadSavedFormFromCloud}
-              className="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-[#E2E8F0] text-xs font-semibold text-[#172554] flex items-center gap-1.5 cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 border border-[#E2E8F0] text-xs font-semibold text-[#172554] flex items-center gap-1.5 cursor-pointer"
             >
               <FolderOpen size={14} className="text-[#4F46E5]" /> Load Saved
             </button>
@@ -552,16 +552,16 @@ export default function OptionFormBuilderPage() {
                     "Unlock all 60 Option Form choices + Mistake Auto-Fix + TFWS Code Injection"
                   )
                 }
-                className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2.5 rounded-xl shadow-sm flex items-center gap-2 cursor-pointer"
+                className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
               >
-                <Crown size={14} /> Unlock Pro (₹199)
+                <Crown size={14} /> Unlock Pro • ₹199
               </button>
             )}
           </div>
         </div>
 
         {/* Builder Config Card */}
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-xs p-6 sm:p-8 space-y-6 print:hidden">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5 print:hidden">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             {/* Score Mode & Value */}
             <div className="md:col-span-3 space-y-2">
@@ -1063,8 +1063,98 @@ export default function OptionFormBuilderPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[780px]">
+              {/* Mobile Preference Cards (< md) */}
+              <div className="md:hidden divide-y divide-slate-100 print:hidden">
+                {visibleChoices.map((c, idx) => {
+                  const tierStyle =
+                    c.tier === "Safe"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : c.tier === "Target"
+                      ? "bg-[#EEF2FF] text-[#4F46E5] border-[#4F46E5]/20"
+                      : "bg-rose-50 text-rose-700 border-rose-200";
+                  return (
+                    <div
+                      key={`m-${c.college_code}-${c.branch}-${c.choice_code || idx}`}
+                      className="p-4 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-extrabold px-2 py-0.5 rounded bg-[#172554] text-white">
+                            #{String(idx + 1).padStart(2, "0")}
+                          </span>
+                          <span
+                            className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${tierStyle}`}
+                          >
+                            {c.tier}
+                          </span>
+                          {c.choice_code && (
+                            <button
+                              type="button"
+                              onClick={() => copyChoiceCode(c.choice_code)}
+                              className="inline-flex items-center gap-1 font-mono text-[11px] font-bold bg-[#F8FAFC] px-2 py-0.5 rounded border border-[#E2E8F0] text-[#172554] cursor-pointer"
+                            >
+                              {c.choice_code}
+                              {copiedCode === c.choice_code ? (
+                                <Check size={10} className="text-emerald-600" />
+                              ) : (
+                                <Copy size={10} className="text-slate-400" />
+                              )}
+                            </button>
+                          )}
+                        </div>
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => moveChoice(idx, -1)}
+                            disabled={idx === 0}
+                            className="p-1.5 rounded-lg border border-[#E2E8F0] disabled:opacity-30 cursor-pointer"
+                            aria-label="Move up"
+                          >
+                            <ArrowUp size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => moveChoice(idx, 1)}
+                            disabled={idx === visibleChoices.length - 1}
+                            className="p-1.5 rounded-lg border border-[#E2E8F0] disabled:opacity-30 cursor-pointer"
+                            aria-label="Move down"
+                          >
+                            <ArrowDown size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeChoice(idx)}
+                            className="p-1.5 rounded-lg border border-[#E2E8F0] text-rose-600 cursor-pointer"
+                            aria-label="Remove choice"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+                      </div>
+                      <Link
+                        href={`/college/${c.college_code}`}
+                        className="font-bold text-sm text-[#172554] hover:text-[#4F46E5] block leading-snug"
+                      >
+                        {c.college_name}
+                      </Link>
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="text-[#4F46E5] font-semibold truncate">
+                          {c.branch} • <span className="text-[#64748B] font-normal">{c.city}</span>
+                        </span>
+                        <span className="font-mono font-bold text-[#172554] shrink-0">
+                          {c.historical_percentile != null
+                            ? `${Number(c.historical_percentile).toFixed(2)}%`
+                            : "—"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Tablet & Desktop Table (>= md, always shown on print) */}
+              <div className="hidden md:block print:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                       <th className="py-3 px-4 w-20">Pref #</th>
@@ -1269,8 +1359,7 @@ export default function OptionFormBuilderPage() {
                   </h3>
                   <p className="text-xs sm:text-sm text-slate-300 max-w-lg mx-auto">
                     Get all {totalChoicePool} ordered preferences, 1-click Mistake Auto-Fix, TFWS Zero-Tuition Code injection, and CSV/PDF export for{" "}
-                    <strong className="text-white font-mono">₹199</strong> (GPay{" "}
-                    <strong className="font-mono text-white">{GPAY_NUMBER}</strong>).
+                    <strong className="text-white font-mono">₹199</strong> one-time.
                   </p>
                   <button
                     type="button"

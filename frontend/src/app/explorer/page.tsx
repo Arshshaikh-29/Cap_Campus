@@ -126,10 +126,10 @@ export default function ExplorerPage() {
   }, [search, city, branch, sortBy]);
 
   return (
-    <div className="flex-1 bg-soft-bg py-12 px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 bg-soft-bg py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header & Search */}
-        <div className="bg-white rounded-3xl p-8 border border-border shadow-xs space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-border shadow-xs space-y-5">
           <div className="max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172554] tracking-tight">
               College Explorer

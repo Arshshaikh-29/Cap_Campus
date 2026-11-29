@@ -160,10 +160,10 @@ export default function CapGuidePage() {
   };
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-10 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
           <div className="space-y-1 max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172554]">
               CAP Guide &amp; Checklist
@@ -172,25 +172,19 @@ export default function CapGuidePage() {
               Category document checklist and CAP counselling steps.
             </p>
           </div>
-          <div className="flex flex-wrap gap-2.5 print:hidden">
+          <div className="flex flex-wrap gap-2 print:hidden">
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-[#E2E8F0] text-xs font-bold text-[#172554] flex items-center gap-1.5 cursor-pointer"
             >
-              <Printer size={14} /> Print Checklist
+              <Printer size={14} /> Print
             </button>
             <Link
-              href="/all-india"
-              className="px-4 py-2.5 rounded-xl bg-[#172554] hover:bg-[#1E3A8A] text-white text-xs font-bold flex items-center gap-1.5"
-            >
-              All 28 States &amp; JoSAA <ArrowRight size={14} />
-            </Link>
-            <Link
               href="/?start=1"
-              className="px-4 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold flex items-center gap-1.5"
+              className="px-4 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold flex items-center gap-1.5"
             >
-              MHT-CET Predictor <ArrowRight size={14} />
+              Predictor <ArrowRight size={14} />
             </Link>
           </div>
         </div>
@@ -286,25 +280,22 @@ export default function CapGuidePage() {
               })}
             </ul>
 
-            <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-[#EEF2FF]/70 border border-blue-100 text-xs text-slate-700">
-              <Info size={15} className="text-electric-blue shrink-0 mt-0.5" />
+            <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#EEF2FF]/70 border border-[#4F46E5]/15 text-xs text-[#1E293B]">
+              <Info size={14} className="text-[#4F46E5] shrink-0 mt-0.5" />
               <span>
-                Keep originals plus 2 self-attested photocopies of every document.
-                Exact requirements change every year — always cross-check with the
-                official State CET Cell information brochure for the current
-                admission year.
+                Carry originals + 2 self-attested copies, and verify current rules on the State CET Cell brochure.
               </span>
             </div>
           </div>
 
           {/* CAP Process Timeline */}
-          <div className="lg:col-span-5 space-y-6">
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6">
-              <h2 className="text-lg font-bold text-[#172554] flex items-center gap-2 mb-5">
-                <ListOrdered size={18} className="text-electric-blue" />
-                CAP Process — Step by Step
+          <div className="lg:col-span-5 space-y-5">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-6">
+              <h2 className="text-base sm:text-lg font-bold text-[#172554] flex items-center gap-2 mb-4">
+                <ListOrdered size={18} className="text-[#4F46E5]" />
+                CAP Process — 7 Steps
               </h2>
-              <ol className="relative space-y-5">
+              <ol className="relative space-y-4">
                 <span className="absolute left-[13px] top-2 bottom-2 w-px bg-slate-200" aria-hidden />
                 {CAP_STEPS.map((s, i) => (
                   <li key={s.title} className="relative flex gap-3.5">
@@ -313,57 +304,34 @@ export default function CapGuidePage() {
                     </span>
                     <div className="space-y-0.5 pt-0.5">
                       <div className="text-sm font-bold text-[#172554]">{s.title}</div>
-                      <p className="text-xs text-slate-600 leading-relaxed">{s.body}</p>
+                      <p className="text-xs text-[#64748B] leading-relaxed">{s.body}</p>
                     </div>
                   </li>
                 ))}
               </ol>
             </div>
 
-            <div className="bg-[#172554] text-white rounded-2xl p-6 space-y-4">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-[#C7D2FE]">
-                Freeze vs Betterment — Quick Explainer
+            <div className="bg-[#172554] text-white rounded-2xl p-5 sm:p-6 space-y-3.5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-[#C7D2FE]">
+                Freeze vs Betterment
               </h3>
               <div className="flex gap-3">
-                <Snowflake size={18} className="text-sky-300 shrink-0 mt-0.5" />
+                <Snowflake size={16} className="text-[#C7D2FE] shrink-0 mt-0.5" />
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  <strong className="text-white">Freeze:</strong> you accept the
-                  allotted seat and opt out of later rounds. Choose this when you
-                  are happy with the college.
+                  <strong className="text-white">Freeze:</strong> Accept the allotted seat and opt out of later rounds.
                 </p>
               </div>
               <div className="flex gap-3">
-                <TrendingUp size={18} className="text-emerald-300 shrink-0 mt-0.5" />
+                <TrendingUp size={16} className="text-emerald-400 shrink-0 mt-0.5" />
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  <strong className="text-white">Not Freeze / Betterment:</strong>{" "}
-                  you keep the seat but stay eligible for a higher preference in
-                  the next round.
+                  <strong className="text-white">Betterment (Not Freeze):</strong> Hold your seat while staying eligible for higher preferences.
                 </p>
               </div>
               <div className="flex gap-3">
-                <ShieldAlert size={18} className="text-amber-300 shrink-0 mt-0.5" />
+                <ShieldAlert size={16} className="text-orange-400 shrink-0 mt-0.5" />
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  If you are allotted your <strong className="text-white">1st preference</strong>,
-                  the seat is usually auto-frozen — so only list colleges you
-                  would genuinely join.
+                  Allotment of your <strong className="text-white">1st preference</strong> auto-freezes — only place true top choices at #1.
                 </p>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6 space-y-3">
-              <h3 className="text-sm font-bold text-[#172554] flex items-center gap-2">
-                <FileText size={16} className="text-electric-blue" /> Next steps in CAP Compass
-              </h3>
-              <div className="grid grid-cols-1 gap-2 text-xs font-semibold">
-                <Link href="/what-if" className="px-3 py-2.5 rounded-xl border border-slate-200 hover:border-electric-blue/40 hover:bg-slate-50 flex justify-between items-center">
-                  Score Impact Simulator <ArrowRight size={13} />
-                </Link>
-                <Link href="/option-form" className="px-3 py-2.5 rounded-xl border border-slate-200 hover:border-electric-blue/40 hover:bg-slate-50 flex justify-between items-center">
-                  Build Smart Option Form <ArrowRight size={13} />
-                </Link>
-                <Link href="/rank-calculator" className="px-3 py-2.5 rounded-xl border border-slate-200 hover:border-electric-blue/40 hover:bg-slate-50 flex justify-between items-center">
-                  Percentile ↔ Rank Calculator <ArrowRight size={13} />
-                </Link>
               </div>
             </div>
           </div>

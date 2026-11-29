@@ -214,20 +214,20 @@ export default function WhatIfSimulatorPage() {
   const selectedPoint = data?.points.find((p) => p.delta === selectedDelta);
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-10 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="space-y-1 max-w-xl">
           <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172554]">
-            What-If Score Simulator
+            What-If Simulator
           </h1>
           <p className="text-xs sm:text-sm text-[#64748B]">
-            Simulate ±0.5 to ±2 percentile shifts and see exact colleges gained or lost.
+            Simulate ±0.5 to ±2 percentile shifts and see colleges gained or lost.
           </p>
         </div>
 
         {/* Config Card */}
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 space-y-6">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             <div className="md:col-span-4 space-y-2">
               <div className="flex items-center justify-between">
@@ -365,52 +365,51 @@ export default function WhatIfSimulatorPage() {
         {data && basePoint && (
           <>
             {/* KPI strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Your Profile ({data.rank_scale_year} scale)
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Profile
                 </div>
-                <div className="text-2xl font-extrabold font-mono tabular-nums text-[#172554] mt-1.5">
-                  {data.base_percentile.toFixed(2)}
-                  <span className="text-sm text-slate-400"> %ile</span>
+                <div className="text-lg sm:text-2xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
+                  {data.base_percentile.toFixed(2)}%
                 </div>
-                <div className="text-xs font-mono text-electric-blue mt-0.5">
-                  ≈ State Merit Rank #{Math.round(data.base_rank).toLocaleString()}
+                <div className="text-[11px] font-mono text-[#4F46E5] truncate">
+                  #{Math.round(data.base_rank).toLocaleString()}
                 </div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Within Range Today
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  Within Range
                 </div>
-                <div className="text-2xl font-extrabold font-mono tabular-nums text-emerald-600 mt-1.5">
+                <div className="text-lg sm:text-2xl font-extrabold font-mono tabular-nums text-emerald-600 mt-1">
                   {basePoint.within_range}
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  of {data.total_courses} matching course seats
+                <div className="text-[11px] text-[#64748B] truncate">
+                  of {data.total_courses} seats
                 </div>
               </div>
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Unlocked with +1 %ile
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  +1 %ile Gain
                 </div>
-                <div className="text-2xl font-extrabold font-mono tabular-nums text-electric-blue mt-1.5">
+                <div className="text-lg sm:text-2xl font-extrabold font-mono tabular-nums text-[#4F46E5] mt-1">
                   +{data.points.find((p) => p.delta === 1)?.changed_count ?? 0}
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  additional Within-Range course seats
+                <div className="text-[11px] text-[#64748B] truncate">
+                  extra seats
                 </div>
               </div>
             </div>
 
             {/* Chart */}
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6">
-              <h2 className="text-lg font-bold text-[#172554] mb-1">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6">
+              <h2 className="text-base sm:text-lg font-bold text-[#172554] mb-0.5">
                 Options by Simulated Score
               </h2>
-              <p className="text-xs text-slate-500 mb-5">
-                Click a bar to see the exact colleges gained or lost at that score.
+              <p className="text-xs text-[#64748B] mb-4">
+                Tap a bar to view colleges gained or lost.
               </p>
-              <div className="h-80">
+              <div className="h-64 sm:h-76">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={chartData}
@@ -422,14 +421,14 @@ export default function WhatIfSimulatorPage() {
                     }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
-                    <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#64748B" }} />
+                    <XAxis dataKey="name" tick={{ fontSize: 10, fill: "#64748B" }} />
                     <YAxis tick={{ fontSize: 11, fill: "#64748B" }} allowDecimals={false} />
                     <Tooltip
                       cursor={{ fill: "rgba(79,70,229,0.06)" }}
                       contentStyle={{ borderRadius: 12, fontSize: 12, borderColor: "#E2E8F0" }}
                     />
                     <Legend wrapperStyle={{ fontSize: 12 }} />
-                    <Bar dataKey="Within Range" stackId="a" fill="#10B981" cursor="pointer">
+                    <Bar dataKey="Within Range" stackId="a" fill="#16A34A" cursor="pointer">
                       {chartData.map((d) => (
                         <Cell
                           key={d.name}
@@ -437,8 +436,8 @@ export default function WhatIfSimulatorPage() {
                         />
                       ))}
                     </Bar>
-                    <Bar dataKey="Moderate" stackId="a" fill="#F59E0B" cursor="pointer" />
-                    <Bar dataKey="Ambitious" stackId="a" fill="#6366F1" radius={[6, 6, 0, 0]} cursor="pointer" />
+                    <Bar dataKey="Moderate" stackId="a" fill="#EA580C" cursor="pointer" />
+                    <Bar dataKey="Ambitious" stackId="a" fill="#4F46E5" radius={[6, 6, 0, 0]} cursor="pointer" />
                   </BarChart>
                 </ResponsiveContainer>
               </div>

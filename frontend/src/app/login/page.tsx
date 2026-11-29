@@ -267,7 +267,7 @@ export default function GoogleLoginPortalPage() {
       window.google.accounts.id.renderButton(googleBtnRef.current, {
         theme: "filled_blue",
         size: "large",
-        width: 310,
+        width: 268,
         text: "continue_with",
         shape: "rectangular",
         logo_alignment: "left",
@@ -346,44 +346,29 @@ export default function GoogleLoginPortalPage() {
   if (!auth) {
     /* COMMERCIAL SAAS SPLIT-SCREEN AUTHENTICATION EXPERIENCE */
     return (
-      <div className="flex-1 bg-[#F8FAFC] py-8 sm:py-12 px-4 sm:px-6 flex items-center justify-center">
-        <div className="max-w-5xl w-full bg-white rounded-3xl border border-[#E2E8F0] shadow-[0_12px_40px_-16px_rgba(23,37,84,0.12)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+      <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-10 px-4 sm:px-6 flex items-center justify-center">
+        <div className="max-w-4xl w-full bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-[0_12px_40px_-16px_rgba(23,37,84,0.12)] overflow-hidden grid grid-cols-1 lg:grid-cols-12">
           {/* Left Deep Navy Brand Identity Panel */}
-          <div className="lg:col-span-5 bg-[#172554] text-white p-8 sm:p-10 flex flex-col justify-between gap-8">
-            <div className="space-y-6">
-              <BrandLogo variant="primary" theme="dark" size="lg" />
-              <div className="space-y-2">
-                <h1 className="text-2xl font-extrabold tracking-tight">
-                  Your CAP Workspace
+          <div className="lg:col-span-5 bg-[#172554] text-white p-6 sm:p-8 flex flex-col justify-between gap-6">
+            <div className="space-y-4">
+              <BrandLogo variant="primary" theme="dark" size="md" />
+              <div className="space-y-1.5">
+                <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
+                  Student Workspace
                 </h1>
                 <p className="text-xs text-slate-300 leading-relaxed">
-                  Sync your shortlist, score profile, and CAP Pro pass across devices.
+                  Sync your shortlist, score profile, and Pro pass across devices.
                 </p>
               </div>
-
-              <ul className="space-y-2.5 text-xs text-slate-200 pt-1">
-                <li className="flex items-center gap-2.5">
-                  <Cloud size={15} className="text-[#C7D2FE] shrink-0" />
-                  Cloud-synced college shortlist
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <Sparkles size={15} className="text-[#C7D2FE] shrink-0" />
-                  Automatic CAP Pro / VIP restore
-                </li>
-                <li className="flex items-center gap-2.5">
-                  <ShieldCheck size={15} className="text-[#C7D2FE] shrink-0" />
-                  Verified Google OAuth 2.0 login
-                </li>
-              </ul>
             </div>
 
-            <div className="text-[11px] text-slate-400">
-              CAP Compass • MHT-CET 2026
+            <div className="hidden lg:block text-[11px] text-slate-400">
+              CAP Compass • All-India &amp; State Counselling
             </div>
           </div>
 
           {/* Right Pure White Sign-In Surface */}
-          <div className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-between gap-6">
+          <div className="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-between gap-5">
             <div className="space-y-5">
               <div className="space-y-1">
                 <h2 className="text-2xl font-extrabold text-[#172554]">

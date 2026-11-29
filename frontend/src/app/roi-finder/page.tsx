@@ -238,11 +238,11 @@ export default function ROIBudgetFinderPage() {
   };
 
   return (
-    <div className="flex-1 bg-[#F8FAFC] py-10 px-4 sm:px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-end gap-4">
-          <div className="space-y-1 max-w-xl">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-3">
+          <div className="space-y-1">
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#172554]">
               Scholarship &amp; ROI Finder
             </h1>
@@ -259,28 +259,15 @@ export default function ROIBudgetFinderPage() {
                   "Unlock unlimited ROI rankings, custom Max-Budget filter & Parent-Ready PDF/CSV Budget Reports"
                 )
               }
-              className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-5 py-3 rounded-xl shadow-md flex items-center gap-2 cursor-pointer shrink-0 print:hidden"
+              className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2.5 rounded-xl flex items-center gap-1.5 cursor-pointer shrink-0 print:hidden"
             >
-              <Crown size={15} /> Unlock Full ROI Finder • ₹199
+              <Crown size={14} /> Unlock Pro • ₹199
             </button>
           )}
         </div>
 
-        {/* All-India MoE IIT/NIT Fee Remission Cross-Link */}
-        <div className="bg-[#EEF2FF] border border-[#4F46E5]/20 rounded-2xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 print:hidden">
-          <div className="text-xs text-[#172554]">
-            <strong>Applying to IITs, NITs, or IIITs via JoSAA?</strong> Check official MoE statutory tuition waivers (100% off for SC/ST/PwD &amp; Income &lt; ₹1L; 66.7% off for ₹1L–₹5L).
-          </div>
-          <Link
-            href="/all-india"
-            className="px-3.5 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold shrink-0"
-          >
-            Open All-India Hub &rarr;
-          </Link>
-        </div>
-
         {/* Config Card */}
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 sm:p-8 space-y-6 print:hidden">
+        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5 print:hidden">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             {/* Score */}
             <div className="md:col-span-3 space-y-2">
@@ -412,10 +399,10 @@ export default function ROIBudgetFinderPage() {
                 }}
                 className="w-4 h-4 accent-electric-blue cursor-pointer"
               />
-              <label htmlFor="budget-cap" className="text-xs font-bold text-slate-800 cursor-pointer flex items-center gap-1.5">
+              <label htmlFor="budget-cap" className="text-xs font-bold text-[#172554] cursor-pointer flex items-center gap-1.5">
                 Filter by Max Annual Net Budget
                 {!proActive && (
-                  <span className="text-[10px] font-mono bg-amber-100 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded inline-flex items-center gap-1">
+                  <span className="text-[10px] font-mono bg-[#EEF2FF] text-[#4F46E5] px-1.5 py-0.5 rounded inline-flex items-center gap-1">
                     <Lock size={10} /> PRO
                   </span>
                 )}
@@ -550,80 +537,63 @@ export default function ROIBudgetFinderPage() {
             </div>
 
             {/* KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Verified ROI Matches
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                  ROI Matches
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1.5">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
                   {data.summary.total_matches}
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Reachable courses with NIRF &amp; FRA data
-                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1">
-                  <TrendingUp size={13} /> Best Net ROI Payback
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-emerald-700 flex items-center gap-1">
+                  <TrendingUp size={12} /> Best Payback
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-emerald-600 mt-1.5">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-emerald-600 mt-1">
                   {data.summary.best_payback_years != null
-                    ? `${data.summary.best_payback_years} yrs`
+                    ? `${data.summary.best_payback_years} yr`
                     : "N/A"}
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  4-Yr Net Fee ÷ NIRF Median Package
-                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-indigo-700 flex items-center gap-1">
-                  <IndianRupee size={13} /> Max 4-Yr Scholarship Savings
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#4F46E5] flex items-center gap-1">
+                  <IndianRupee size={12} /> 4-Yr Savings
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-indigo-600 mt-1.5">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#4F46E5] mt-1">
                   ₹{(Number(data.summary.max_four_year_savings_inr || 0) / 100000).toFixed(2)}L
                 </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Saved over 4 years vs. full Open fee
-                </div>
               </div>
 
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-electric-blue flex items-center gap-1">
-                  <Award size={13} /> Top NIRF Median Reachable
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5">
+                <div className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-[#172554] flex items-center gap-1">
+                  <Award size={12} /> Top NIRF Salary
                 </div>
-                <div className="text-3xl font-extrabold font-mono tabular-nums text-electric-blue mt-1.5">
+                <div className="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-[#172554] mt-1">
                   {data.summary.highest_nirf_median_lpa != null
-                    ? `₹${Number(data.summary.highest_nirf_median_lpa).toFixed(1)} LPA`
+                    ? `₹${Number(data.summary.highest_nirf_median_lpa).toFixed(1)}L`
                     : "N/A"}
-                </div>
-                <div className="text-xs text-slate-500 mt-0.5">
-                  Official Ministry of Education NIRF data
                 </div>
               </div>
             </div>
 
             {/* Visual ROI Chart */}
             {chartData.length > 0 && (
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-4 sm:p-6">
                 <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
-                  <div>
-                    <h2 className="text-lg font-bold text-[#172554]">
-                      4-Year Net Fee vs. First-Year NIRF Median Package (₹ Lakhs)
-                    </h2>
-                    <p className="text-xs text-slate-500">
-                      Lower indigo bar + taller emerald bar = superior financial ROI!
-                    </p>
-                  </div>
+                  <h2 className="text-sm sm:text-base font-bold text-[#172554]">
+                    4-Yr Net Fee vs. NIRF Median Salary (₹ Lakhs)
+                  </h2>
                   <div className="flex items-center gap-2 print:hidden">
                     <button
                       type="button"
                       onClick={exportCSV}
-                      className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-[#E2E8F0] text-xs font-bold text-[#172554] inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      {!proActive && <Lock size={12} className="text-amber-600" />}
-                      <FileSpreadsheet size={14} className="text-emerald-600" /> Export CSV
+                      {!proActive && <Lock size={12} className="text-[#4F46E5]" />}
+                      <FileSpreadsheet size={14} className="text-emerald-600" /> CSV
                     </button>
                     <button
                       type="button"
@@ -637,14 +607,14 @@ export default function ROIBudgetFinderPage() {
                         }
                         window.print();
                       }}
-                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                      className="px-3 py-1.5 rounded-xl bg-[#172554] hover:bg-[#1E3A8A] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
                     >
-                      {!proActive && <Lock size={12} className="text-amber-400" />}
-                      <Printer size={14} /> Print Budget PDF
+                      {!proActive && <Lock size={12} className="text-[#C7D2FE]" />}
+                      <Printer size={14} /> PDF
                     </button>
                   </div>
                 </div>
-                <div className="h-72">
+                <div className="h-60 sm:h-72">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={chartData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
@@ -652,26 +622,83 @@ export default function ROIBudgetFinderPage() {
                       <YAxis tick={{ fontSize: 11, fill: "#64748B" }} />
                       <Tooltip contentStyle={{ borderRadius: 12, fontSize: 12 }} />
                       <Legend wrapperStyle={{ fontSize: 12 }} />
-                      <Bar dataKey="4-Yr Net Fee (₹L)" fill="#6366F1" radius={[6, 6, 0, 0]} />
-                      <Bar dataKey="NIRF Median (₹L/yr)" fill="#10B981" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="4-Yr Net Fee (₹L)" fill="#4F46E5" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="NIRF Median (₹L/yr)" fill="#16A34A" radius={[6, 6, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
             )}
 
-            {/* ROI Ranked Table */}
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
+            {/* Mobile ROI Cards (< md) */}
+            <div className="md:hidden space-y-3">
+              {(data.results || []).map((r: any, idx: number) => (
+                <div
+                  key={`m-${r.college_code}-${r.branch}-${idx}`}
+                  className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono font-extrabold text-xs px-2 py-0.5 rounded bg-[#172554] text-white">
+                      #{idx + 1} • {r.city}
+                    </span>
+                    <span className="font-mono font-extrabold text-xs px-2.5 py-0.5 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200">
+                      Payback {r.net_roi_payback_years} yr
+                    </span>
+                  </div>
+                  <Link
+                    href={`/college/${r.college_code}`}
+                    className="font-bold text-sm text-[#172554] hover:text-[#4F46E5] block leading-snug"
+                  >
+                    {r.college_name}
+                  </Link>
+                  <div className="text-xs font-semibold text-[#4F46E5]">
+                    {r.branch}{" "}
+                    <span className="font-mono text-[#64748B] font-normal">
+                      ({Number(r.cutoff_percentile).toFixed(2)}%)
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 pt-1 font-mono text-xs">
+                    <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2">
+                      <div className="text-[9px] font-sans font-bold uppercase text-[#64748B]">
+                        Net / yr
+                      </div>
+                      <div className="font-bold text-[#172554] mt-0.5">
+                        ₹{Math.round(r.net_annual_fee_inr / 1000)}k
+                      </div>
+                    </div>
+                    <div className="bg-[#F8FAFC] border border-[#E2E8F0] rounded-xl p-2">
+                      <div className="text-[9px] font-sans font-bold uppercase text-[#64748B]">
+                        4-Yr Net
+                      </div>
+                      <div className="font-bold text-[#4F46E5] mt-0.5">
+                        ₹{(r.four_year_net_fee_inr / 100000).toFixed(2)}L
+                      </div>
+                    </div>
+                    <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-2">
+                      <div className="text-[9px] font-sans font-bold uppercase text-emerald-700">
+                        NIRF Med
+                      </div>
+                      <div className="font-bold text-emerald-800 mt-0.5">
+                        ₹{Number(r.nirf_median_lpa).toFixed(1)}L
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Tablet & Desktop ROI Table (>= md) */}
+            <div className="hidden md:block bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[820px]">
+                <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
                       <th className="py-3 px-4">ROI Rank &amp; College</th>
                       <th className="py-3 px-4">Branch &amp; Cutoff</th>
-                      <th className="py-3 px-4 text-right">Sticker vs. Net Fee/yr</th>
-                      <th className="py-3 px-4 text-right">4-Yr Net &amp; Savings</th>
+                      <th className="py-3 px-4 text-right">Net Fee / yr</th>
+                      <th className="py-3 px-4 text-right">4-Yr Net</th>
                       <th className="py-3 px-4 text-right">NIRF Median</th>
-                      <th className="py-3 px-4 text-right">Net ROI Payback</th>
+                      <th className="py-3 px-4 text-right">Payback</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-xs">
@@ -685,35 +712,21 @@ export default function ROIBudgetFinderPage() {
                             <div>
                               <Link
                                 href={`/college/${r.college_code}`}
-                                className="font-bold text-[#172554] hover:text-electric-blue leading-snug block"
+                                className="font-bold text-[#172554] hover:text-[#4F46E5] leading-snug block"
                               >
                                 {r.college_name}
                               </Link>
-                              <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <div className="text-[11px] text-[#64748B] flex flex-wrap items-center gap-1.5 mt-0.5">
                                 <span>{r.city}</span>
                                 <span>•</span>
                                 <span>{r.fee_source}</span>
-                                {(r.official_website || r.cet_portal_url) && (
-                                  <>
-                                    <span>•</span>
-                                    <a
-                                      href={r.official_website || r.cet_portal_url}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-0.5 font-mono text-electric-blue hover:underline"
-                                    >
-                                      <Globe size={10} /> {r.website_domain || "CET"}
-                                      <ExternalLink size={9} />
-                                    </a>
-                                  </>
-                                )}
                               </div>
                             </div>
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-electric-blue">{r.branch}</div>
-                          <div className="text-[11px] font-mono text-slate-500 mt-0.5">
+                          <div className="font-semibold text-[#4F46E5]">{r.branch}</div>
+                          <div className="text-[11px] font-mono text-[#64748B] mt-0.5">
                             {Number(r.cutoff_percentile).toFixed(2)}% • {r.prediction_category}
                           </div>
                         </td>
@@ -728,8 +741,8 @@ export default function ROIBudgetFinderPage() {
                           </div>
                         </td>
                         <td className="py-3.5 px-4 text-right font-mono tabular-nums">
-                          <div className="font-bold text-indigo-700">
-                            ₹{(r.four_year_net_fee_inr / 100000).toFixed(2)}L total
+                          <div className="font-bold text-[#4F46E5]">
+                            ₹{(r.four_year_net_fee_inr / 100000).toFixed(2)}L
                           </div>
                           {r.four_year_savings_inr > 0 && (
                             <div className="text-[11px] font-bold text-emerald-600">
@@ -740,9 +753,6 @@ export default function ROIBudgetFinderPage() {
                         <td className="py-3.5 px-4 text-right font-mono tabular-nums">
                           <div className="font-extrabold text-emerald-700">
                             ₹{Number(r.nirf_median_lpa).toFixed(2)} LPA
-                          </div>
-                          <div className="text-[11px] text-slate-400">
-                            Max ₹{Number(r.highest_lpa).toFixed(0)}L
                           </div>
                         </td>
                         <td className="py-3.5 px-4 text-right">
@@ -755,47 +765,33 @@ export default function ROIBudgetFinderPage() {
                   </tbody>
                 </table>
               </div>
+            </div>
 
-              {!data.is_pro && data.summary.locked_count > 0 && (
-                <div className="p-6 bg-gradient-to-r from-[#172554] via-slate-900 to-indigo-950 text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300 uppercase tracking-wider">
-                      <Lock size={13} /> {data.summary.locked_count} More ROI-Ranked
-                      Colleges Unlocked in CAP Pro
-                    </div>
-                    <p className="text-xs text-slate-300 max-w-xl">
-                      Unlock the complete Net-Fee &amp; Scholarship ROI ranking,
-                      custom Max-Budget slider, Betterment Radar, and Parent-Ready
-                      PDF/CSV exports for ₹199 one-time via GPay ({GPAY_NUMBER}).
-                    </p>
+            {!data.is_pro && data.summary.locked_count > 0 && (
+              <div className="p-5 sm:p-6 bg-[#172554] rounded-2xl text-white flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 print:hidden">
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#C7D2FE] uppercase tracking-wider">
+                    <Lock size={13} /> +{data.summary.locked_count} More ROI-Ranked
+                    Colleges Locked
                   </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openUpgradeModal(
-                        "pro",
-                        `Unlock all ${data.summary.locked_count} remaining ROI-ranked colleges + Max-Budget filter`
-                      )
-                    }
-                    className="px-5 py-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 shadow-lg cursor-pointer"
-                  >
-                    <Crown size={14} /> Unlock CAP Pro • ₹199
-                  </button>
+                  <p className="text-xs text-slate-300 max-w-xl">
+                    Unlock the full Net-Fee &amp; Scholarship ROI list, custom Max-Budget filter, and PDF/CSV exports for ₹199 one-time.
+                  </p>
                 </div>
-              )}
-            </div>
-
-            <div className="flex items-start gap-2.5 p-4 rounded-2xl bg-slate-100 border border-slate-200 text-xs text-slate-600">
-              <ShieldCheck size={15} className="text-emerald-600 shrink-0 mt-0.5" />
-              <span>
-                Fee estimates use verified <strong>Maharashtra FRA</strong> /{" "}
-                <strong>Govt. Institute Circulars</strong> and official{" "}
-                <strong>MahaDBT</strong> scholarship rules (tuition ~87% of annual
-                fee). Salary data comes from official <strong>NIRF</strong>{" "}
-                engineering disclosures. Always confirm final payable fees on the
-                college admission portal.
-              </span>
-            </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openUpgradeModal(
+                      "pro",
+                      `Unlock all ${data.summary.locked_count} remaining ROI-ranked colleges + Max-Budget filter`
+                    )
+                  }
+                  className="px-5 py-2.5 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Crown size={14} /> Unlock Pro • ₹199
+                </button>
+              </div>
+            )}
           </>
         )}
       </div>

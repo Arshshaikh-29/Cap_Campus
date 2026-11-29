@@ -181,8 +181,8 @@ export default function CollegeDetailClient({ id }: { id: string }) {
   );
 
   return (
-    <div className="flex-1 bg-soft-bg py-10 px-6">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <div className="flex-1 bg-soft-bg py-6 sm:py-9 px-4 sm:px-6">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Back Link */}
         <Link
           href="/explorer"
@@ -192,7 +192,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
         </Link>
 
         {/* College Header Card */}
-        <div className="bg-white rounded-3xl p-8 border border-border shadow-xs relative overflow-hidden">
+        <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-border shadow-xs relative overflow-hidden">
           <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-electric-blue/10 to-transparent rounded-full blur-2xl -z-10" />
 
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
@@ -828,8 +828,33 @@ export default function CollegeDetailClient({ id }: { id: string }) {
                 </select>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+            {/* Mobile Cutoff Cards (< sm) */}
+            <div className="sm:hidden divide-y divide-border">
+              {(showAllRows ? filteredCutoffs : filteredCutoffs.slice(0, 30)).map(
+                (r: any, idx: number) => (
+                  <div key={`m-${idx}`} className="py-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="bg-soft-bg border border-border px-2 py-0.5 rounded font-mono font-bold text-[11px] text-primary">
+                        {r.category} • {r.year} R{r.round_number}
+                      </span>
+                      <span className="font-mono font-extrabold text-xs text-primary">
+                        {r.percentile != null ? `${Number(r.percentile).toFixed(2)}%` : "N/A"}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-semibold text-primary truncate">{r.branch_name}</span>
+                      <span className="font-mono font-bold text-electric-blue shrink-0">
+                        {r.merit_rank != null ? `#${Math.round(r.merit_rank).toLocaleString()}` : "—"}
+                      </span>
+                    </div>
+                  </div>
+                )
+              )}
+            </div>
+
+            {/* Tablet & Desktop Table (>= sm) */}
+            <div className="hidden sm:block overflow-x-auto">
+              <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-border text-[11px] font-bold text-text-secondary uppercase tracking-wider">
                       <th className="py-3 px-4">Branch</th>
