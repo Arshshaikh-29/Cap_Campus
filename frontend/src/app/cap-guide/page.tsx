@@ -336,6 +336,93 @@ export default function CapGuidePage() {
             </div>
           </div>
         </div>
+
+        {/* Professional Counselling Reference: Choice Codes, ILS/ACAP & Portals */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-3 shadow-xs">
+            <h3 className="text-base font-bold text-[#172554]">
+              DTE Choice Code Suffix Decoder
+            </h3>
+            <p className="text-xs text-[#64748B]">
+              Every 9/10-digit Choice Code encodes DTE Institute + Course + Quota suffix:
+            </p>
+            <ul className="space-y-2 text-xs text-[#1E293B]">
+              <li>
+                <strong className="font-mono text-[#4F46E5]">...T (TFWS):</strong> 100% Tuition Fee Waiver seat (income &lt; ₹8L; supernumerary 5% intake).
+              </li>
+              <li>
+                <strong className="font-mono text-[#4F46E5]">...F (Female):</strong> Dedicated women-only course or division.
+              </li>
+              <li>
+                <strong className="font-mono text-[#4F46E5]">...L (Language):</strong> Regional language (Marathi) instruction division.
+              </li>
+              <li>
+                <strong className="font-mono text-[#4F46E5]">...K / ...U:</strong> Konkan region seats (`K`) or Un-Aided division (`U`).
+              </li>
+            </ul>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-3 shadow-xs flex flex-col justify-between">
+            <div className="space-y-2.5">
+              <h3 className="text-base font-bold text-[#172554]">
+                CAP vs 20% ILS vs Spot (ACAP)
+              </h3>
+              <ul className="space-y-2 text-xs text-[#1E293B] leading-relaxed">
+                <li>
+                  <strong className="text-[#172554]">CAP Rounds (I–IV):</strong> Central merit allotment with full state scholarship eligibility (MahaDBT / EBC / TFWS / Girls Waiver).
+                </li>
+                <li>
+                  <strong className="text-[#172554]">20% ILS Quota:</strong> Unaided colleges fill up to 20% seats via inter-se merit; standard Open/ILS fees apply.
+                </li>
+                <li>
+                  <strong className="text-[#172554]">ACAP (Spot Round):</strong> Vacant CAP seats after Round IV filled transparently on merit at institute level.
+                </li>
+              </ul>
+            </div>
+            <Link
+              href="/branches?tab=spot"
+              className="px-3.5 py-2.5 rounded-xl bg-[#EEF2FF] hover:bg-[#4F46E5] text-[#4F46E5] hover:text-white text-xs font-bold inline-flex items-center justify-between transition-colors"
+            >
+              <span>Explore Live 2026 ACAP &amp; ILS Seats</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-3 shadow-xs flex flex-col justify-between">
+            <div className="space-y-2.5">
+              <h3 className="text-base font-bold text-[#172554]">
+                Official Portals &amp; Education Loans
+              </h3>
+              <ul className="space-y-2 text-xs">
+                {[
+                  { name: "State CET Cell FE Portal", url: "https://cetcell.mahacet.org" },
+                  { name: "MahaDBT State Scholarships", url: "https://mahadbt.maharashtra.gov.in" },
+                  { name: "PM-Vidyalaxmi Education Loans", url: "https://pmvidyalaxmi.co.in" },
+                  { name: "Maharashtra FRA Fee Circulars", url: "https://mahafra.org" },
+                  { name: "National Scholarship Portal (NSP)", url: "https://scholarships.gov.in" },
+                ].map((p) => (
+                  <li key={p.name}>
+                    <a
+                      href={p.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#4F46E5] hover:underline inline-flex items-center gap-1"
+                    >
+                      {p.name} <ArrowRight size={11} />
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Link
+              href="/branches"
+              className="px-3.5 py-2.5 rounded-xl bg-[#172554] hover:bg-[#1E293B] text-white text-xs font-bold inline-flex items-center justify-between transition-colors"
+            >
+              <span>Browse All Branches &amp; Syllabus</span>
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        </div>
       </div>
     </div>
   );

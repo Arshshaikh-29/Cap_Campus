@@ -282,11 +282,10 @@ export default function ROIBudgetFinderPage() {
                       key={t}
                       type="button"
                       onClick={() => setInputType(t)}
-                      className={`px-2 py-0.5 rounded-md cursor-pointer ${
-                        inputType === t
+                      className={`px-2 py-0.5 rounded-md cursor-pointer ${inputType === t
                           ? "bg-white text-[#172554] shadow-2xs"
                           : "text-slate-500"
-                      }`}
+                        }`}
                     >
                       {t === "percentile" ? "%ile" : "Rank"}
                     </button>
@@ -337,11 +336,10 @@ export default function ROIBudgetFinderPage() {
                     key={g}
                     type="button"
                     onClick={() => setGender(g)}
-                    className={`py-2.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer ${
-                      gender === g
+                    className={`py-2.5 rounded-lg text-xs font-bold capitalize transition-all cursor-pointer ${gender === g
                         ? "bg-white text-[#172554] shadow-xs"
                         : "text-slate-500"
-                    }`}
+                      }`}
                   >
                     {g}
                   </button>
@@ -358,22 +356,20 @@ export default function ROIBudgetFinderPage() {
                 <button
                   type="button"
                   onClick={() => setIncomeBelow8L(true)}
-                  className={`py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    incomeBelow8L
+                  className={`py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${incomeBelow8L
                       ? "bg-emerald-600 text-white shadow-xs"
                       : "text-slate-600"
-                  }`}
+                    }`}
                 >
                   &lt; ₹8 Lakh
                 </button>
                 <button
                   type="button"
                   onClick={() => setIncomeBelow8L(false)}
-                  className={`py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                    !incomeBelow8L
+                  className={`py-2.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${!incomeBelow8L
                       ? "bg-white text-[#172554] shadow-xs"
                       : "text-slate-600"
-                  }`}
+                    }`}
                 >
                   &ge; ₹8 Lakh
                 </button>
@@ -441,11 +437,10 @@ export default function ROIBudgetFinderPage() {
                     key={b}
                     type="button"
                     onClick={() => toggle(branches, setBranches, b)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
-                      branches.includes(b)
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${branches.includes(b)
                         ? "bg-electric-blue/10 border-electric-blue/40 text-electric-blue"
                         : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
-                    }`}
+                      }`}
                   >
                     {b}
                   </button>
@@ -466,11 +461,10 @@ export default function ROIBudgetFinderPage() {
                     key={c}
                     type="button"
                     onClick={() => toggle(cities, setCities, c)}
-                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${
-                      cities.includes(c)
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition-all cursor-pointer ${cities.includes(c)
                         ? "bg-electric-blue/10 border-electric-blue/40 text-electric-blue"
                         : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
-                    }`}
+                      }`}
                   >
                     {c}
                   </button>

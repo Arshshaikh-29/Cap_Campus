@@ -204,7 +204,12 @@ export default function CollegeDetailClient({ id }: { id: string }) {
                 <span className="text-xs font-semibold text-success bg-success/10 border border-success/20 px-2.5 py-1 rounded-md flex items-center gap-1">
                   <ShieldCheck size={14} /> State CET Cell Verified
                 </span>
-                {college.is_autonomous && (
+                {college.official_status && (
+                  <span className="text-xs font-semibold text-[#172554] bg-[#EEF2FF] border border-[#4F46E5]/20 px-2.5 py-1 rounded-md">
+                    {college.official_status}
+                  </span>
+                )}
+                {college.is_autonomous && !String(college.official_status || "").includes("Autonomous") && (
                   <span className="text-xs font-semibold text-electric-blue bg-electric-blue/10 border border-electric-blue/20 px-2.5 py-1 rounded-md">
                     Autonomous / State-Level Pool
                   </span>
@@ -287,7 +292,15 @@ export default function CollegeDetailClient({ id }: { id: string }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-6 mt-8 pt-8 border-t border-border">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 mt-8 pt-8 border-t border-border">
+            <div>
+              <div className="text-xs text-text-secondary">
+                Sanctioned Intake
+              </div>
+              <div className="text-xl font-bold font-mono text-primary mt-1">
+                {college.total_intake ? `${Number(college.total_intake).toLocaleString()} Seats` : "—"}
+              </div>
+            </div>
             <div>
               <div className="text-xs text-text-secondary">
                 Branches Offered
@@ -298,10 +311,12 @@ export default function CollegeDetailClient({ id }: { id: string }) {
             </div>
             <div>
               <div className="text-xs text-text-secondary">
-                Seat Categories Reported
+                20% ILS / TFWS
               </div>
-              <div className="text-xl font-bold text-primary mt-1">
-                {availableCategories.length}
+              <div className="text-xl font-bold font-mono text-primary mt-1">
+                {college.total_ils_seats != null || college.total_tfws_seats != null
+                  ? `${college.total_ils_seats ?? 0} / ${college.total_tfws_seats ?? 0}`
+                  : availableCategories.length}
               </div>
             </div>
             <div>
@@ -312,7 +327,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
             </div>
             <div>
               <div className="text-xs text-text-secondary">
-                Historical Data
+                Cutoff Data
               </div>
               <div className="text-xl font-bold text-success mt-1">
                 2023 – 2026
@@ -600,6 +615,142 @@ export default function CollegeDetailClient({ id }: { id: string }) {
           </div>
         )}
 
+        {/* Official 2026-27 Seat Matrix, Intake, TFWS/ILS & ACAP Vacancy Table */}
+        {college.seat_matrix?.has_seat_matrix && (
+          <div className="bg-white rounded-3xl p-5 sm:p-7 border border-[#E2E8F0] shadow-xs space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#4F46E5] bg-[#EEF2FF] border border-[#4F46E5]/20 px-2.5 py-0.5 rounded-full">
+                  <BookOpen size={12} /> Official 2026–27 CET Cell Seat Matrix
+                </div>
+                <h2 className="text-lg font-extrabold text-[#172554] mt-1">
+                  Branch-Wise Sanctioned Intake, Quota Split, Syllabus &amp; ACAP Vacancies
+                </h2>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {college.seat_matrix.seat_matrix_pdf_url && (
+                  <a
+                    href={college.seat_matrix.seat_matrix_pdf_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-[#F8FAFC] hover:bg-slate-100 border border-[#E2E8F0] font-bold text-[#172554] inline-flex items-center gap-1"
+                  >
+                    Seat Matrix PDF <ExternalLink size={11} />
+                  </a>
+                )}
+                {college.seat_matrix.acap_vacancy_pdf_url && (
+                  <a
+                    href={college.seat_matrix.acap_vacancy_pdf_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-[#EEF2FF] hover:bg-indigo-100 border border-[#4F46E5]/20 font-bold text-[#4F46E5] inline-flex items-center gap-1"
+                  >
+                    ACAP Vacancy PDF <ExternalLink size={11} />
+                  </a>
+                )}
+              </div>
+            </div>
+
+            {/* Desktop Seat Matrix Table */}
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[#E2E8F0] text-[11px] uppercase tracking-wider text-[#64748B]">
+                    <th className="py-2.5 pr-3">Choice Code &amp; Course</th>
+                    <th className="py-2.5 px-3">Intake (SI)</th>
+                    <th className="py-2.5 px-3">MS / AI CAP</th>
+                    <th className="py-2.5 px-3">MI / 20% ILS</th>
+                    <th className="py-2.5 px-3">EWS / TFWS</th>
+                    <th className="py-2.5 px-3">ACAP Vacant</th>
+                    <th className="py-2.5 pl-3 text-right">8-Sem Syllabus</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E2E8F0]/70">
+                  {(college.seat_matrix.courses || [])
+                    .filter((c: any) => !String(c.choice_code || "").endsWith("T"))
+                    .map((c: any) => (
+                      <tr key={c.choice_code} className="hover:bg-[#F8FAFC]">
+                        <td className="py-3 pr-3">
+                          <div className="font-bold text-[#172554]">{c.branch_name}</div>
+                          <div className="text-[11px] font-mono text-[#64748B]">
+                            Code: {c.choice_code}
+                            {c.tfws_choice_code ? ` • TFWS: ${c.tfws_choice_code}` : ""}
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 font-mono font-extrabold text-[#172554]">
+                          {c.sanctioned_intake}
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[#1E293B]">
+                          {c.ms_seats} MS • {c.ai_seats} AI
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[#1E293B]">
+                          {c.minority_seats > 0 ? `${c.minority_seats} MI • ` : ""}
+                          {c.ils_seats} ILS
+                        </td>
+                        <td className="py-3 px-3 font-mono text-[#1E293B]">
+                          +{c.ews_seats} EWS • +{c.tfws_seats} TFWS
+                        </td>
+                        <td className="py-3 px-3">
+                          <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            {c.acap_vacant_seats}
+                          </span>
+                        </td>
+                        <td className="py-3 pl-3 text-right">
+                          <Link
+                            href={`/branches?branch=${encodeURIComponent(c.branch_slug || "")}`}
+                            className="font-bold text-[#4F46E5] hover:underline"
+                          >
+                            View Syllabus →
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Seat Matrix Cards */}
+            <div className="md:hidden space-y-2.5">
+              {(college.seat_matrix.courses || [])
+                .filter((c: any) => !String(c.choice_code || "").endsWith("T"))
+                .map((c: any) => (
+                  <div
+                    key={c.choice_code}
+                    className="p-3.5 rounded-2xl bg-[#F8FAFC] border border-[#E2E8F0] space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-xs font-bold text-[#172554]">{c.branch_name}</div>
+                        <div className="text-[11px] font-mono text-[#64748B]">
+                          Code: {c.choice_code}
+                        </div>
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md bg-[#172554] text-white text-xs font-mono font-bold shrink-0">
+                        SI: {c.sanctioned_intake}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-[11px] font-mono text-[#64748B]">
+                      <span>CAP: {c.cap_seats}</span>
+                      <span>• ILS: {c.ils_seats}</span>
+                      <span>• TFWS: {c.tfws_seats}</span>
+                      <span className="text-emerald-700 font-bold">
+                        • ACAP: {c.acap_vacant_seats}
+                      </span>
+                    </div>
+                    <div className="pt-1 flex justify-end">
+                      <Link
+                        href={`/branches?branch=${encodeURIComponent(c.branch_slug || "")}`}
+                        className="text-xs font-bold text-[#4F46E5]"
+                      >
+                        8-Sem Syllabus &amp; Scope →
+                      </Link>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        )}
+
         {/* Two Column Content */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Left: Offered Branches */}
@@ -610,29 +761,54 @@ export default function CollegeDetailClient({ id }: { id: string }) {
                 Engineering Branches
               </h3>
               <p className="text-xs text-text-secondary mb-3">
-                Click any branch to filter the category rank & percentile table:
+                Click any branch to filter cutoffs, or open its 8-semester syllabus:
               </p>
               <div className="space-y-2">
                 {college.branches?.map((b: string, i: number) => {
                   const isSelected = selectedBranch === b;
+                  const bMeta = (college.branch_details || []).find(
+                    (d: any) => d.branch_name === b
+                  );
                   return (
-                    <button
-                      type="button"
-                      key={i}
-                      onClick={() => setSelectedBranch(isSelected ? "" : b)}
-                      className={`w-full text-left p-3 rounded-xl border text-xs font-semibold flex items-center justify-between transition-all cursor-pointer ${
-                        isSelected
-                          ? "bg-electric-blue text-white border-electric-blue"
-                          : "bg-soft-bg border-border/60 text-primary hover:border-electric-blue/40"
-                      }`}
-                    >
-                      <span>{b}</span>
-                      <div
-                        className={`w-2 h-2 rounded-full ${
-                          isSelected ? "bg-white" : "bg-electric-blue"
+                    <div key={i} className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBranch(isSelected ? "" : b)}
+                        className={`flex-1 text-left p-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-electric-blue text-white border-electric-blue"
+                            : "bg-soft-bg border-border/60 text-primary hover:border-electric-blue/40"
                         }`}
-                      />
-                    </button>
+                      >
+                        <span className="line-clamp-1">{b}</span>
+                        {bMeta?.sanctioned_intake ? (
+                          <span
+                            className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded shrink-0 ${
+                              isSelected
+                                ? "bg-white/20 text-white"
+                                : "bg-white text-slate-600 border border-[#E2E8F0]"
+                            }`}
+                          >
+                            {bMeta.sanctioned_intake}
+                          </span>
+                        ) : (
+                          <div
+                            className={`w-2 h-2 rounded-full shrink-0 ${
+                              isSelected ? "bg-white" : "bg-electric-blue"
+                            }`}
+                          />
+                        )}
+                      </button>
+                      <Link
+                        href={`/branches?branch=${encodeURIComponent(
+                          bMeta?.branch_slug || b
+                        )}`}
+                        title={`View 8-semester syllabus for ${b}`}
+                        className="px-2.5 py-3 rounded-xl bg-[#EEF2FF] hover:bg-[#4F46E5] text-[#4F46E5] hover:text-white text-[11px] font-bold transition-colors shrink-0"
+                      >
+                        Syllabus
+                      </Link>
+                    </div>
                   );
                 })}
               </div>

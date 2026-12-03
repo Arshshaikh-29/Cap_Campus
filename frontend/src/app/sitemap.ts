@@ -6,6 +6,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const now = new Date();
   const routes = [
     { path: "", priority: 1.0 },
+    { path: "/all-india", priority: 0.95 },
+    { path: "/branches", priority: 0.92 },
+    { path: "/quota-optimizer", priority: 0.9 },
     { path: "/option-form", priority: 0.9 },
     { path: "/betterment", priority: 0.9 },
     { path: "/roi-finder", priority: 0.9 },

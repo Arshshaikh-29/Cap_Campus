@@ -77,6 +77,22 @@ from .security import (
     verify_user_token,
 )
 from .all_india import router as all_india_router
+from .branch_catalog import (
+    BRANCH_CATALOG,
+    OFFICIAL_CURRICULUM_SOURCES,
+    get_branch_profile,
+    match_branch_slug,
+)
+from .seat_matrix import (
+    ACAP_VACANCY_PDF_URL,
+    BROCHURE_2026_PDF_URL,
+    SEAT_MATRIX_PDF_URL,
+    _load_matrix,
+    get_college_seat_matrix,
+    get_college_seat_summary,
+    get_course_intake,
+    get_statewide_branch_intake_stats,
+)
 
 Base.metadata.create_all(bind=engine)
 AppDataBase.metadata.create_all(bind=app_engine)
@@ -263,6 +279,7 @@ def search_colleges(
                 "city": c[2],
                 **get_college_links(c[0]),
                 **get_college_insights_summary(c[0]),
+                **get_college_seat_summary(c[0]),
             }
             for c in colleges
         ],
@@ -329,6 +346,26 @@ def get_college_details(college_code: str, db: Session = Depends(get_db)):
     branches = sorted({r["branch_name"] for r in clean_records if r["branch_name"]})
     categories = sorted({r["category"] for r in clean_records if r["category"]})
 
+    branch_details = []
+    for b in branches:
+        prof = get_branch_profile(b)
+        b_intake = get_course_intake(college.college_code, b)
+        branch_details.append(
+            {
+                "branch_name": b,
+                "branch_slug": b_intake.get("branch_slug") or match_branch_slug(b),
+                "short_code": prof["short_code"] if prof else None,
+                "domain_group": prof["domain_group"] if prof else None,
+                "gate_papers": prof["gate_papers"] if prof else [],
+                "sanctioned_intake": b_intake.get("sanctioned_intake"),
+                "cap_seats": b_intake.get("cap_seats"),
+                "ils_seats": b_intake.get("ils_seats"),
+                "tfws_seats": b_intake.get("tfws_seats"),
+                "tfws_choice_code": b_intake.get("tfws_choice_code"),
+                "acap_vacant_seats": b_intake.get("acap_vacant_seats"),
+            }
+        )
+
     return {
         "college_code": college.college_code,
         "college_name": college.college_name,
@@ -338,9 +375,12 @@ def get_college_details(college_code: str, db: Session = Depends(get_db)):
         ),
         **get_college_links(college.college_code),
         **get_college_insights(college.college_code),
+        **get_college_seat_summary(college.college_code),
+        "seat_matrix": get_college_seat_matrix(college.college_code),
         "is_autonomous": norm_code in open_colleges,
         "is_minority": norm_code in minority_colleges,
         "branches": branches,
+        "branch_details": branch_details,
         "categories": categories,
         "recent_cutoffs": clean_records[:2500],
     }
@@ -882,6 +922,7 @@ def predict_colleges(req: PredictionRequest, db: Session = Depends(get_db)):
             "branch": r.branch_name,
             **get_college_links(r.college_code),
             **get_college_insights_summary(r.college_code),
+            **get_course_intake(r.college_code, r.branch_name, r.choice_code),
             # cutoff expressed for the requested category
             "historical_percentile": c["eff_pct"],
             "historical_rank": c["rank_latest"],
@@ -1196,6 +1237,7 @@ def betterment_radar(
             **m,
             **get_college_links(m["college_code"]),
             **get_college_insights_summary(m["college_code"]),
+            **get_course_intake(m["college_code"], m["branch"], m.get("choice_code")),
             "year": yr,
             "basis_category": basis_cat,
             "is_estimate": is_est,
@@ -1402,7 +1444,13 @@ def roi_budget_finder(
                 "college_name": p["college_name"],
                 "city": p["city"],
                 "branch": p["branch"],
+                "branch_slug": p.get("branch_slug"),
                 "choice_code": p.get("choice_code"),
+                "sanctioned_intake": p.get("sanctioned_intake"),
+                "cap_seats": p.get("cap_seats"),
+                "ils_seats": p.get("ils_seats"),
+                "tfws_seats": p.get("tfws_seats"),
+                "acap_vacant_seats": p.get("acap_vacant_seats"),
                 "prediction_category": p["prediction_category"],
                 "chance_level": p.get("chance_level"),
                 "cutoff_percentile": p["historical_percentile"],
@@ -1535,6 +1583,8 @@ def compare_colleges(req: ComparisonRequest, db: Session = Depends(get_db)):
                 "branch_name": r.branch_name,
                 **get_college_links(r.college_code),
                 **get_college_insights_summary(r.college_code),
+                **get_college_seat_summary(r.college_code),
+                **get_course_intake(r.college_code, r.branch_name, r.choice_code),
                 "category": req_cat,
                 "basis_category": r.category,
                 "is_estimate": is_est,
@@ -2844,6 +2894,7 @@ def quota_seat_optimizer(
                     "scheme_applied": scheme_lbl,
                     **get_college_links(code),
                     **get_college_insights_summary(code),
+                    **get_course_intake(code, meta["branch"], ar.choice_code),
                 }
             )
 
@@ -2880,6 +2931,7 @@ def quota_seat_optimizer(
                         "scheme_applied": "TFWS 100% Tuition Fee Waiver",
                         **get_college_links(code),
                         **get_college_insights_summary(code),
+                        **get_course_intake(code, meta["branch"], tr.choice_code),
                     }
                 )
 
@@ -4986,4 +5038,286 @@ def get_map_colleges(
         "student": student_info,
         "summary": summary,
         "colleges": out,
+    }
+
+
+# =============================================================================
+# ENGINEERING BRANCH ENCYCLOPEDIA, 8-SEM SYLLABUS & LIVE ACAP/ILS SEAT EXPLORER
+# =============================================================================
+
+
+@app.get("/api/branches")
+def list_engineering_branches(domain: Optional[str] = None, search: Optional[str] = None):
+    """
+    Returns all canonical Engineering & Technology branches with 8-semester syllabus metadata,
+    career roles, GATE paper codes, and live 2026-27 Maharashtra Seat Matrix totals.
+    """
+    intake_stats = get_statewide_branch_intake_stats()
+    matrix_data = _load_matrix()
+
+    q = (sanitize_text(search, max_len=80) or "").strip().lower()
+    dom = (sanitize_text(domain, max_len=60) or "").strip().lower()
+
+    items = []
+    domains = []
+    seen_dom = set()
+
+    for b in BRANCH_CATALOG:
+        d_grp = b["domain_group"]
+        if d_grp not in seen_dom:
+            seen_dom.add(d_grp)
+            domains.append(d_grp)
+        if dom and d_grp.lower() != dom:
+            continue
+        if q and (
+            q not in b["title"].lower()
+            and q not in b["short_code"].lower()
+            and q not in b["overview"].lower()
+            and not any(q in r.lower() for r in b["career_roles"])
+            and not any(q in t.lower() for t in b["tools_and_technologies"])
+        ):
+            continue
+
+        st = intake_stats.get(
+            b["slug"],
+            {
+                "mhtcet_colleges_count": 0,
+                "mhtcet_choice_codes_count": 0,
+                "total_sanctioned_intake": 0,
+                "total_cap_seats": 0,
+                "total_ils_seats": 0,
+                "total_tfws_seats": 0,
+                "total_ews_seats": 0,
+                "total_acap_vacant_seats": 0,
+            },
+        )
+        items.append(
+            {
+                **b,
+                "intake_stats": st,
+            }
+        )
+
+    all_cols = matrix_data.get("colleges", {})
+    total_si = sum(int(c.get("total_sanctioned_intake") or 0) for c in all_cols.values())
+    total_cap = sum(int(c.get("total_cap_seats") or 0) for c in all_cols.values())
+    total_ils = sum(int(c.get("total_ils_seats") or 0) for c in all_cols.values())
+    total_tfws = sum(int(c.get("total_tfws_seats") or 0) for c in all_cols.values())
+    total_ews = sum(int(c.get("total_ews_seats") or 0) for c in all_cols.values())
+    total_acap = sum(int(c.get("total_acap_vacant_seats") or 0) for c in all_cols.values())
+
+    return {
+        "total": len(items),
+        "domains": domains,
+        "statewide_seat_summary": {
+            "academic_year": matrix_data.get("academic_year", "2026-27"),
+            "colleges_count": len(all_cols),
+            "total_sanctioned_intake": total_si,
+            "total_cap_seats": total_cap,
+            "total_ils_seats": total_ils,
+            "total_tfws_seats": total_tfws,
+            "total_ews_seats": total_ews,
+            "total_acap_vacant_seats": total_acap,
+            "seat_matrix_pdf_url": SEAT_MATRIX_PDF_URL,
+            "acap_vacancy_pdf_url": ACAP_VACANCY_PDF_URL,
+            "brochure_pdf_url": BROCHURE_2026_PDF_URL,
+        },
+        "official_curriculum_sources": OFFICIAL_CURRICULUM_SOURCES,
+        "branches": items,
+    }
+
+
+@app.get("/api/branches/{slug_or_name}")
+def get_engineering_branch_detail(slug_or_name: str, db: Session = Depends(get_db)):
+    """
+    Full 8-semester syllabus, career/salary breakdown, and top offering Maharashtra &
+    All-India JoSAA colleges (with exact 2026 Sanctioned Intake & latest Open cutoffs).
+    """
+    prof = get_branch_profile(slug_or_name)
+    if not prof:
+        raise HTTPException(status_code=404, detail="Branch profile not found")
+
+    target_slug = prof["slug"]
+    intake_stats = get_statewide_branch_intake_stats().get(target_slug, {})
+    scale = get_rank_scale(db)
+    latest_yr = scale.latest_year
+
+    # Find distinct DB branch_names mapping to this canonical branch slug
+    distinct_b = [
+        r[0]
+        for r in db.query(CollegeRecord.branch_name).distinct().all()
+        if r[0] and match_branch_slug(r[0]) == target_slug
+    ]
+
+    top_colleges = []
+    if distinct_b:
+        rows = (
+            db.query(
+                CollegeRecord.college_code,
+                CollegeRecord.college_name,
+                CollegeRecord.city,
+                CollegeRecord.branch_name,
+                CollegeRecord.choice_code,
+                CollegeRecord.percentile,
+                CollegeRecord.merit_rank,
+                CollegeRecord.year,
+                CollegeRecord.round_number,
+                CollegeRecord.stage,
+            )
+            .filter(
+                CollegeRecord.branch_name.in_(distinct_b),
+                CollegeRecord.category.in_(["GOPENS", "GOPENO", "GOPENH", "LOPENS"]),
+                CollegeRecord.percentile.isnot(None),
+                CollegeRecord.year.in_([latest_yr, latest_yr - 1]),
+            )
+            .all()
+        )
+        best_by_col = {}
+        for r in rows:
+            st_p = _stage_priority(r.stage)
+            if st_p > 1:
+                continue
+            sc = (-int(r.year or 0), st_p, int(r.round_number or 9), -float(r.percentile))
+            if r.college_code not in best_by_col or sc < best_by_col[r.college_code][0]:
+                best_by_col[r.college_code] = (sc, r)
+
+        picked = sorted(
+            best_by_col.values(),
+            key=lambda item: (-float(item[1].percentile), item[1].college_code),
+        )[:18]
+        for _, r in picked:
+            _, rnk_lat = _cutoff_ranks(
+                scale, r.year, r.percentile, r.percentile, r.merit_rank, False
+            )
+            top_colleges.append(
+                {
+                    "college_code": r.college_code,
+                    "college_name": r.college_name,
+                    "city": r.city,
+                    "branch_name": r.branch_name,
+                    "choice_code": r.choice_code,
+                    "open_cutoff_percentile": round(float(r.percentile), 2),
+                    "open_cutoff_rank": int(round(rnk_lat)),
+                    "year": r.year,
+                    "round": r.round_number,
+                    **get_college_links(r.college_code),
+                    **get_college_insights_summary(r.college_code),
+                    **get_course_intake(r.college_code, r.branch_name, r.choice_code),
+                }
+            )
+
+    return {
+        **prof,
+        "matched_cet_branch_variants": sorted(distinct_b),
+        "intake_stats": intake_stats,
+        "official_curriculum_sources": OFFICIAL_CURRICULUM_SOURCES,
+        "top_maharashtra_colleges": top_colleges,
+    }
+
+
+@app.get("/api/spot-vacancies")
+def search_acap_and_ils_seats(
+    city: Optional[str] = None,
+    branch_slug: Optional[str] = None,
+    search: Optional[str] = None,
+    mode: str = "acap",  # "acap" | "ils" | "all"
+    limit: int = 80,
+    db: Session = Depends(get_db),
+):
+    """
+    Official 2026-27 Post-CAP-IV Vacant Seats (ACAP / Spot Round) & 20% Institutional Quota (ILS)
+    Explorer backed by Official State CET Cell PDFs.
+    """
+    limit = max(1, min(200, int(limit or 80)))
+    matrix_data = _load_matrix()
+    courses = matrix_data.get("courses", {})
+    colleges_meta = matrix_data.get("colleges", {})
+
+    # Map college_code -> city & canonical name from DB
+    city_rows = (
+        db.query(
+            CollegeRecord.college_code,
+            CollegeRecord.college_name,
+            CollegeRecord.city,
+        )
+        .distinct()
+        .all()
+    )
+    col_city = {r[0]: (r[1], r[2]) for r in city_rows}
+
+    q = (sanitize_text(search, max_len=80) or "").strip().lower()
+    ct_f = (sanitize_text(city, max_len=60) or "").strip().lower()
+    bs_f = (sanitize_text(branch_slug, max_len=60) or "").strip().lower()
+
+    results = []
+    for ch, item in courses.items():
+        if ch.endswith("T"):
+            continue
+        ccode = item["college_code"]
+        acap_v = int(item.get("acap_vacant_seats") or 0)
+        ils_v = int(item.get("ils_seats") or 0)
+        if mode == "acap" and acap_v <= 0:
+            continue
+        if mode == "ils" and ils_v <= 0:
+            continue
+
+        db_name, db_city = col_city.get(
+            ccode, (colleges_meta.get(ccode, {}).get("official_name") or ccode, "")
+        )
+        if ct_f and (db_city or "").lower() != ct_f:
+            continue
+        b_slug = match_branch_slug(item.get("branch_name") or "")
+        if bs_f and b_slug != bs_f:
+            continue
+        if q and (
+            q not in (db_name or "").lower()
+            and q not in ccode.lower()
+            and q not in (db_city or "").lower()
+            and q not in (item.get("branch_name") or "").lower()
+            and q not in ch.lower()
+        ):
+            continue
+
+        ins = get_college_insights_summary(ccode)
+        results.append(
+            {
+                "choice_code": ch,
+                "college_code": ccode,
+                "college_name": db_name,
+                "city": db_city,
+                "official_status": colleges_meta.get(ccode, {}).get("official_status"),
+                "branch_name": item.get("branch_name"),
+                "branch_slug": b_slug,
+                "sanctioned_intake": int(item.get("sanctioned_intake") or 0),
+                "cap_seats": int(item.get("cap_seats") or 0),
+                "ai_seats": int(item.get("ai_seats") or 0),
+                "minority_seats": int(item.get("minority_seats") or 0),
+                "ils_seats": ils_v,
+                "ews_seats": int(item.get("ews_seats") or 0),
+                "tfws_seats": int(item.get("tfws_seats") or 0),
+                "tfws_choice_code": item.get("tfws_choice_code"),
+                "acap_vacant_seats": acap_v,
+                **get_college_links(ccode),
+                **ins,
+            }
+        )
+
+    # Sort premier NIRF-verified colleges first, then highest vacant/ILS seats
+    results.sort(
+        key=lambda x: (
+            0 if x.get("nirf_median_lpa") is not None else 1,
+            -(x.get("nirf_median_lpa") or 0.0),
+            -(x["ils_seats"] if mode == "ils" else x["acap_vacant_seats"]),
+        )
+    )
+
+    return {
+        "academic_year": matrix_data.get("academic_year", "2026-27"),
+        "mode": mode,
+        "total_matching_courses": len(results),
+        "total_acap_seats_in_filter": sum(r["acap_vacant_seats"] for r in results),
+        "total_ils_seats_in_filter": sum(r["ils_seats"] for r in results),
+        "seat_matrix_pdf_url": SEAT_MATRIX_PDF_URL,
+        "acap_vacancy_pdf_url": ACAP_VACANCY_PDF_URL,
+        "results": results[:limit],
     }

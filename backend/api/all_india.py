@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from .branch_catalog import match_branch_slug
 from .database import get_app_db
 from .models import PaymentOrder
 from .security import resolve_verified_entitlement_tier, sanitize_text, verify_entitlement_token
@@ -693,6 +694,7 @@ def _run_josaa_prediction(req: AllIndiaPredictRequest, conn: sqlite3.Connection)
         candidates.append(
             {
                 **meta,
+                "branch_slug": match_branch_slug(meta["branch"]),
                 "year": latest_yr,
                 "round": final_rn,
                 "opening_rank": open_rnk,

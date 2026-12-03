@@ -632,6 +632,22 @@ export default function BettermentRadarPage() {
                             <span className="font-semibold text-electric-blue">
                               {r.branch}
                             </span>
+                            <Link
+                              href={`/branches?branch=${encodeURIComponent(
+                                r.branch_slug || r.branch
+                              )}`}
+                              className="text-[11px] font-bold text-[#4F46E5] bg-[#EEF2FF] px-2 py-0.5 rounded border border-[#4F46E5]/20"
+                            >
+                              Syllabus
+                            </Link>
+                            {r.sanctioned_intake != null && (
+                              <span className="text-[11px] font-mono font-semibold text-[#172554] bg-slate-100 px-2 py-0.5 rounded border border-[#E2E8F0]">
+                                SI: {r.sanctioned_intake}
+                                {r.acap_vacant_seats > 0
+                                  ? ` • ACAP: ${r.acap_vacant_seats}`
+                                  : ""}
+                              </span>
+                            )}
                             {(r.official_website || r.cet_portal_url) && (
                               <a
                                 href={r.official_website || r.cet_portal_url}

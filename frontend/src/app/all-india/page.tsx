@@ -1282,6 +1282,14 @@ export default function AllIndiaHubPage() {
                             {m.branch}
                           </span>
                           <span className="text-[#64748B]">({m.degree})</span>
+                          <Link
+                            href={`/branches?branch=${encodeURIComponent(
+                              m.branch_slug || m.branch
+                            )}`}
+                            className="text-[11px] font-bold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] px-2 py-0.5 rounded border border-[#4F46E5]/20"
+                          >
+                            Syllabus
+                          </Link>
                           <span className="text-[#64748B] flex items-center gap-1">
                             <MapPin size={12} className="text-[#4F46E5]" /> {m.city},{" "}
                             {m.state}

@@ -7,6 +7,7 @@ import {
   Activity,
   ArrowRight,
   BarChart3,
+  BookOpen,
   BookOpenCheck,
   Building2,
   Calculator,
@@ -52,6 +53,14 @@ const STATIC_COMMANDS: QuickItem[] = [
     sublabel: "Multi-branch & multi-city category rank + percentile predictor",
     href: "/?start=1",
     icon: Compass,
+  },
+  {
+    id: "branches",
+    label: "Engineering Branches, 8-Sem Syllabus & Seat Intake",
+    sublabel: "Sem 1–8 curriculum, branch comparator, 1.94L seat matrix & 42K ACAP spot seats",
+    href: "/branches",
+    badge: "NEW",
+    icon: BookOpen,
   },
   {
     id: "betterment",

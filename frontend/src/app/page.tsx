@@ -2584,6 +2584,24 @@ export default function Home() {
                           <div className="text-sm font-semibold text-electric-blue flex items-center gap-2">
                             <GraduationCap size={16} /> {p.branch}
                           </div>
+                          <Link
+                            href={`/branches?branch=${encodeURIComponent(
+                              p.branch_slug || p.branch
+                            )}`}
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] px-2 py-0.5 rounded-md border border-[#4F46E5]/20 transition-colors print:hidden"
+                            title="View 8-Semester Syllabus & Career Scope"
+                          >
+                            Syllabus
+                          </Link>
+                          {p.sanctioned_intake != null && (
+                            <span
+                              className="inline-flex items-center text-[11px] font-mono tabular-nums font-semibold text-[#172554] bg-[#F8FAFC] border border-[#E2E8F0] px-2 py-0.5 rounded-md"
+                              title="Official 2026–27 CET Cell Sanctioned Intake"
+                            >
+                              Intake: {p.sanctioned_intake}
+                              {p.tfws_seats ? ` (+${p.tfws_seats} TFWS)` : ""}
+                            </span>
+                          )}
                           {(p.official_website || p.cet_portal_url) && (
                             <a
                               href={p.official_website || p.cet_portal_url}

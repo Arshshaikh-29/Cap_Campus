@@ -2183,3 +2183,67 @@ def test_prediction_accuracy_mhtcet_and_josaa(monkeypatch):
     st_at_15k = estimate_josaa_category_rank_from_crl(15_000, "ST")
     assert 420 <= sc_at_15k <= 560
     assert 140 <= st_at_15k <= 200
+
+
+
+def test_seat_matrix_intake_branches_and_syllabus(monkeypatch):
+    from backend.api.branch_catalog import get_branch_profile, match_branch_slug
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+
+    # 1. /api/branches returns full catalog + statewide 2026-27 seat matrix summary
+    res_b = client.get("/api/branches")
+    assert res_b.status_code == 200
+    bdata = res_b.json()
+    assert bdata["total"] >= 15
+    summary = bdata["statewide_seat_summary"]
+    assert summary["total_sanctioned_intake"] > 180_000
+    assert summary["total_acap_vacant_seats"] > 35_000
+    assert summary["colleges_count"] >= 370
+
+    # 2. /api/branches/{slug} returns 8-semester syllabus + top colleges with intake
+    res_cse = client.get("/api/branches/computer-science-engineering")
+    assert res_cse.status_code == 200
+    cse = res_cse.json()
+    assert len(cse["syllabus_semesters"]) == 8
+    assert [s["sem"] for s in cse["syllabus_semesters"]] == [1, 2, 3, 4, 5, 6, 7, 8]
+    assert len(cse["top_maharashtra_colleges"]) >= 10
+    assert any(
+        (c.get("sanctioned_intake") or 0) >= 60
+        for c in cse["top_maharashtra_colleges"]
+    )
+
+    # Every MHT-CET branch in /api/filters maps cleanly to a valid syllabus profile
+    filters = client.get("/api/filters").json()
+    for raw_b in filters["branches"]:
+        slug = match_branch_slug(raw_b)
+        prof = get_branch_profile(slug)
+        assert prof is not None, f"Unmapped branch: {raw_b}"
+        assert len(prof["syllabus_semesters"]) >= 6
+
+    # 3. College profile (VJTI 3012 & SPIT 3215) exposes official intake, ILS, TFWS & seat matrix
+    vjti = client.get("/api/colleges/3012").json()
+    assert vjti["total_intake"] == 540
+    assert vjti["seat_matrix"]["has_seat_matrix"] is True
+    assert len(vjti["seat_matrix"]["courses"]) >= 9
+
+    spit = client.get("/api/colleges/3215").json()
+    assert spit["total_intake"] == 480
+    assert spit["total_ils_seats"] == 96
+
+    # 4. Predictor & Spot Vacancies expose sanctioned_intake and ACAP/ILS seats
+    pred = client.post(
+        "/api/predict",
+        json={"category": "GOPENS", "percentile": 99.6, "branch": "Computer Engineering"},
+    ).json()["predictions"]
+    vjti_ce = next(p for p in pred if p["college_code"] == "3012")
+    assert vjti_ce["sanctioned_intake"] == 60
+    assert vjti_ce["branch_slug"] == "computer-science-engineering"
+
+    spot = client.get("/api/spot-vacancies?mode=acap&city=Pune&limit=15").json()
+    assert spot["total_matching_courses"] > 20
+    assert all(r["acap_vacant_seats"] > 0 for r in spot["results"])
+
+    ils = client.get("/api/spot-vacancies?mode=ils&city=Mumbai&limit=15").json()
+    assert ils["total_matching_courses"] > 20
+    assert all(r["ils_seats"] > 0 for r in ils["results"])

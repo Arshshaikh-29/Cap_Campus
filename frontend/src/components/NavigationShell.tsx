@@ -9,6 +9,7 @@ import {
   ArrowRight,
   BarChart3,
   Bookmark,
+  BookOpen,
   BookOpenCheck,
   Building2,
   Calculator,
@@ -187,6 +188,14 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
         match: (p) => p.startsWith("/explorer") || p.startsWith("/college"),
       },
       {
+        href: "/branches",
+        label: "Branches & Syllabus",
+        desc: "8-sem syllabus, intake & ACAP",
+        badge: "NEW",
+        icon: BookOpen,
+        match: (p) => p.startsWith("/branches"),
+      },
+      {
         href: "/compare",
         label: "Compare Colleges",
         desc: "Side-by-side up to 4",
@@ -247,6 +256,7 @@ function getBreadcrumbLabel(pathname: string): { section: string; page: string }
   if (pathname.startsWith("/what-if")) return { section: "Admission Tools", page: "What-If Simulator" };
   if (pathname.startsWith("/map")) return { section: "Explore & Analytics", page: "Interactive College Map" };
   if (pathname.startsWith("/explorer")) return { section: "Explore & Analytics", page: "College Explorer" };
+  if (pathname.startsWith("/branches")) return { section: "Explore & Analytics", page: "Branches, Syllabus & Intake" };
   if (pathname.startsWith("/college/")) {
     const code = pathname.split("/")[2] || "";
     return { section: "College Explorer", page: `Institute DTE ${code}` };

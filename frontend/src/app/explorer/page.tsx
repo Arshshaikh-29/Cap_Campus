@@ -335,8 +335,16 @@ export default function ExplorerPage() {
                             <ExternalLink size={10} className="shrink-0 opacity-70" />
                           </a>
                         )}
-                        {(c.nirf_median_lpa != null || c.annual_fee_inr != null) && (
+                        {(c.total_intake != null || c.nirf_median_lpa != null || c.annual_fee_inr != null) && (
                           <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            {c.total_intake != null && (
+                              <span
+                                title="Official 2026–27 CET Cell Sanctioned Intake"
+                                className="text-[10px] font-mono tabular-nums font-bold px-2 py-0.5 rounded-md bg-slate-100 text-[#172554] border border-[#E2E8F0]"
+                              >
+                                Intake: {Number(c.total_intake).toLocaleString()}
+                              </span>
+                            )}
                             {c.nirf_median_lpa != null && (
                               <span
                                 title="NIRF Engineering UG Median Package"
