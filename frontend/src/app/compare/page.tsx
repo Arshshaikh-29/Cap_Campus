@@ -475,14 +475,184 @@ export default function Compare() {
           </div>
         </div>
 
-        {/* Comparison Results Table */}
+        {/* Comparison Results (Mobile Cards + Tablet/Desktop Sticky Matrix) */}
         {comparisonData.length > 0 ? (
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-2xl shadow-md border border-[#E2E8F0] overflow-hidden"
+            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            className="surface-card rounded-2xl sm:rounded-3xl overflow-hidden"
           >
-            <div className="overflow-x-auto">
+            {/* MOBILE STACKED COMPARISON VIEW (< 768px — Zero horizontal table scroll) */}
+            <div className="md:hidden p-3.5 space-y-4 bg-[#F8FAFC]/60">
+              {/* Institute Benchmark Overview Cards */}
+              <div className="space-y-2">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] px-1">
+                  Institute Benchmarks ({selectedCodes.length})
+                </div>
+                <div className="grid grid-cols-1 gap-2.5">
+                  {selectedCodes.map((c) => {
+                    const sample = comparisonData.find(
+                      (d) => d.college_code === c.college_code
+                    );
+                    const lpa = sample?.nirf_median_lpa ?? c.nirf_median_lpa;
+                    const fee = sample?.annual_fee_inr ?? c.annual_fee_inr;
+                    const totSi = sample?.total_intake ?? c.total_intake;
+                    const ils = sample?.total_ils_seats ?? c.total_ils_seats;
+                    const tfws = sample?.total_tfws_seats ?? c.total_tfws_seats;
+                    return (
+                      <div
+                        key={`mob-bench-${c.college_code}`}
+                        className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 space-y-2.5 shadow-2xs"
+                      >
+                        <div>
+                          <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded bg-[#EEF2FF] text-[#4F46E5]">
+                            DTE {c.college_code} • {c.city}
+                          </span>
+                          <Link
+                            href={`/college/${c.college_code}`}
+                            className="block text-xs font-bold text-[#172554] mt-1 leading-snug hover:text-[#4F46E5]"
+                          >
+                            {c.college_name}
+                          </Link>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#E2E8F0] text-[11px]">
+                          <div>
+                            <div className="text-[10px] text-[#64748B]">NIRF Median</div>
+                            {proActive ? (
+                              <div className="font-mono font-bold text-emerald-700 mt-0.5">
+                                {lpa != null ? `₹${Number(lpa).toFixed(2)}L` : "—"}
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openUpgradeModal(
+                                    "pro",
+                                    "Unlock verified NIRF Median Salary & FRA Fee comparison rows"
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-[10px] font-bold text-[#4F46E5] mt-0.5 cursor-pointer"
+                              >
+                                <Lock size={10} /> Unlock
+                              </button>
+                            )}
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-[#64748B]">Annual Fee</div>
+                            {proActive ? (
+                              <div className="font-mono font-bold text-[#172554] mt-0.5">
+                                {fee != null ? `₹${(Number(fee) / 100000).toFixed(2)}L` : "—"}
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openUpgradeModal(
+                                    "pro",
+                                    "Unlock verified NIRF Median Salary & FRA Fee comparison rows"
+                                  )
+                                }
+                                className="inline-flex items-center gap-1 text-[10px] font-bold text-[#4F46E5] mt-0.5 cursor-pointer"
+                              >
+                                <Lock size={10} /> Unlock
+                              </button>
+                            )}
+                          </div>
+                          <div>
+                            <div className="text-[10px] text-[#64748B]">2026 Intake</div>
+                            <div className="font-mono font-bold text-[#172554] mt-0.5">
+                              {totSi != null ? `${totSi} seats` : "—"}
+                            </div>
+                            {totSi != null && (
+                              <div className="text-[9px] font-mono text-[#64748B]">
+                                ILS {ils ?? 0} • TFWS {tfws ?? 0}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Per-Branch Side-by-Side Cutoff Cards */}
+              <div className="space-y-2.5">
+                <div className="text-[11px] font-bold uppercase tracking-wider text-[#64748B] px-1">
+                  Branch-by-Branch Cutoffs
+                </div>
+                {Array.from(new Set(comparisonData.map((d) => d.branch_name)))
+                  .sort()
+                  .map((branch) => {
+                    const anyRow = comparisonData.find((d) => d.branch_name === branch);
+                    return (
+                      <div
+                        key={`mob-br-${branch}`}
+                        className="bg-white rounded-2xl border border-[#E2E8F0] p-3.5 space-y-2.5 shadow-2xs"
+                      >
+                        <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#E2E8F0]">
+                          <div className="text-xs font-bold text-[#172554] leading-snug">
+                            {branch}
+                          </div>
+                          <Link
+                            href={`/branches?branch=${encodeURIComponent(
+                              anyRow?.branch_slug || branch
+                            )}`}
+                            className="text-[10px] font-bold text-[#4F46E5] bg-[#EEF2FF] px-2 py-0.5 rounded-md whitespace-nowrap shrink-0"
+                          >
+                            Syllabus →
+                          </Link>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          {selectedCodes.map((c) => {
+                            const record = comparisonData.find(
+                              (d) =>
+                                d.college_code === c.college_code &&
+                                d.branch_name === branch
+                            );
+                            return (
+                              <div
+                                key={`mob-cell-${branch}-${c.college_code}`}
+                                className="p-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]/80"
+                              >
+                                <div className="text-[10px] font-bold text-[#64748B] truncate">
+                                  {c.college_code} • {c.college_name}
+                                </div>
+                                {record ? (
+                                  <div className="mt-1">
+                                    <div className="text-sm font-extrabold font-mono text-[#172554] flex items-center gap-1">
+                                      {record.percentile
+                                        ? `${record.percentile.toFixed(2)}%`
+                                        : "-"}
+                                      {record.is_estimate && (
+                                        <span className="text-[9px] font-semibold bg-[#EEF2FF] text-[#4F46E5] px-1 py-0.5 rounded">
+                                          *Est
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="text-[10px] font-mono text-[#64748B]">
+                                      #{record.merit_rank ? Math.round(record.merit_rank).toLocaleString() : "N/A"}
+                                      {record.sanctioned_intake ? ` • SI ${record.sanctioned_intake}` : ""}
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <div className="mt-1 text-xs text-slate-300 font-mono">
+                                    Not offered
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+
+            {/* TABLET & DESKTOP STICKY MATRIX (>= 768px) */}
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full text-left border-collapse min-w-[500px] sm:min-w-[740px]">
                 <thead>
                   <tr className="bg-[#172554] text-white">

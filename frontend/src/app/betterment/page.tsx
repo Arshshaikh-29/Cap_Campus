@@ -543,9 +543,9 @@ export default function BettermentRadarPage() {
             </div>
 
             {/* Tabs & Actions */}
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs overflow-hidden">
-              <div className="px-5 pt-4 pb-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex flex-wrap gap-2">
+            <div className="surface-card rounded-2xl overflow-hidden">
+              <div className="px-4 sm:px-5 pt-4 pb-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 sm:pb-0">
                   {[
                     {
                       id: "gems" as const,
@@ -564,7 +564,7 @@ export default function BettermentRadarPage() {
                       key={t.id}
                       type="button"
                       onClick={() => setActiveTab(t.id)}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
                         activeTab === t.id
                           ? "bg-[#172554] text-white shadow-xs"
                           : "bg-slate-100 text-slate-600 hover:bg-slate-200"
@@ -575,18 +575,18 @@ export default function BettermentRadarPage() {
                   ))}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={exportCSV}
-                    className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
+                    className="flex-1 sm:flex-initial justify-center px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-bold text-slate-800 inline-flex items-center gap-1.5 cursor-pointer"
                   >
-                    {!proActive && <Lock size={12} className="text-amber-600" />}
+                    {!proActive && <Lock size={12} className="text-[#4F46E5]" />}
                     <FileSpreadsheet size={14} className="text-emerald-600" /> Export CSV
                   </button>
                   <Link
                     href={`/option-form?p=${data.student.percentile}&cat=${data.student.category}`}
-                    className="px-3.5 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold inline-flex items-center gap-1.5"
+                    className="flex-1 sm:flex-initial justify-center px-3.5 py-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold inline-flex items-center gap-1.5"
                   >
                     Build Option Form <ArrowRight size={13} />
                   </Link>

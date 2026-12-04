@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import axios from "axios";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
   ArrowRight,
@@ -464,13 +465,44 @@ export default function NavigationShell({
   const isStaffAdmin = userRole === "admin" || userRole === "super_admin";
   const crumb = getBreadcrumbLabel(pathname);
 
+  // Close mobile drawer & profile popover cleanly on route navigation, and lock background scroll when drawer is open
+  useEffect(() => {
+    setMobileOpen(false);
+    setProfileOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    if (mobileOpen || modalType) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileOpen, modalType]);
+
+  const tabletQuickLinks = [
+    { href: "/all-india", label: "All-India", match: (p: string) => p.startsWith("/all-india") },
+    { href: "/", label: "MHT-CET", match: (p: string) => p === "/" },
+    { href: "/branches", label: "Branches & Syllabus", match: (p: string) => p.startsWith("/branches") },
+    { href: "/option-form", label: "Option Form", match: (p: string) => p.startsWith("/option-form") },
+    { href: "/quota-optimizer", label: "Quota Unlocker", match: (p: string) => p.startsWith("/quota-optimizer") },
+    { href: "/betterment", label: "Betterment", match: (p: string) => p.startsWith("/betterment") },
+    { href: "/roi-finder", label: "ROI & Fees", match: (p: string) => p.startsWith("/roi-finder") },
+    { href: "/explorer", label: "Explorer", match: (p: string) => p.startsWith("/explorer") || p.startsWith("/college") },
+    { href: "/compare", label: "Compare", match: (p: string) => p.startsWith("/compare") },
+    { href: "/map", label: "Map", match: (p: string) => p.startsWith("/map") },
+  ];
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex">
       {/* ENTERPRISE DESKTOP SIDEBAR (lg: >= 1024px) */}
       <aside
         aria-label="Primary Sidebar Navigation"
-        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 bg-white border-r border-[#E2E8F0] transition-[width] duration-200 ease-out print:hidden ${
-          sidebarCollapsed ? "w-[72px]" : "w-[252px]"
+        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 bg-white/95 backdrop-blur-md border-r border-[#E2E8F0] shadow-[1px_0_12px_rgba(15,23,42,0.025)] transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] print:hidden ${
+          sidebarCollapsed ? "w-[72px]" : "w-[256px]"
         }`}
       >
         {/* Sidebar Header + Brand Logo */}
@@ -534,20 +566,27 @@ export default function NavigationShell({
                     key={item.href}
                     href={item.href}
                     title={sidebarCollapsed ? item.label : undefined}
-                    className={`group flex items-center rounded-xl transition-all ${
+                    className={`relative group flex items-center rounded-xl transition-colors duration-150 ${
                       sidebarCollapsed
                         ? "justify-center p-2.5"
                         : "justify-between px-2.5 py-2 gap-2.5"
                     } ${
                       active
-                        ? "bg-[#EEF2FF] text-[#4F46E5] font-semibold"
+                        ? "text-[#4F46E5] font-semibold"
                         : "text-[#1E293B] hover:bg-[#F8FAFC] hover:text-[#172554] font-medium"
                     }`}
                   >
+                    {active && (
+                      <motion.span
+                        layoutId="desktop-sidebar-active"
+                        transition={{ type: "spring", stiffness: 430, damping: 34 }}
+                        className="absolute inset-0 rounded-xl bg-[#EEF2FF] border border-[#4F46E5]/15 -z-10"
+                      />
+                    )}
                     <span className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         size={17}
-                        className={`shrink-0 transition-colors ${
+                        className={`shrink-0 transition-transform duration-150 group-hover:scale-105 ${
                           active
                             ? "text-[#4F46E5]"
                             : "text-[#64748B] group-hover:text-[#172554]"
@@ -670,12 +709,13 @@ export default function NavigationShell({
 
       {/* RIGHT WORKSPACE COLUMN */}
       <div
-        className={`flex-1 flex flex-col min-w-0 min-h-screen transition-[padding-left] duration-200 ease-out print:pl-0 ${
-          sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-[252px]"
+        className={`flex-1 flex flex-col min-w-0 min-h-screen transition-[padding-left] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] print:pl-0 ${
+          sidebarCollapsed ? "lg:pl-[72px]" : "lg:pl-[256px]"
         }`}
       >
         {/* TOP WORKSPACE HEADER */}
-        <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3 print:hidden">
+        <header className="sticky top-0 z-30 glass-bar border-b border-[#E2E8F0]/90 print:hidden">
+          <div className="h-14 px-3 sm:px-5 flex items-center justify-between gap-2 sm:gap-3">
           {/* Left: Mobile/Tablet Menu + Brand OR Breadcrumb */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
             <button
@@ -781,89 +821,136 @@ export default function NavigationShell({
                   <ChevronDown size={13} className="text-[#64748B] hidden sm:inline" />
                 </button>
 
-                {profileOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-40"
-                      onClick={() => setProfileOpen(false)}
-                    />
-                    <div className="animate-fade-in absolute right-0 top-11 w-64 bg-white rounded-2xl border border-[#E2E8F0] shadow-xl p-2 z-50 space-y-1">
-                      <div className="px-3 py-2.5 border-b border-[#E2E8F0]">
-                        <div className="text-xs font-bold text-[#172554] truncate">
-                          {authSession.user.full_name}
-                        </div>
-                        <div className="text-[11px] font-mono text-[#64748B] truncate">
-                          {authSession.user.email}
-                        </div>
-                        <div className="flex items-center gap-1.5 mt-1.5">
-                          <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#4F46E5]">
-                            {userRole}
-                          </span>
-                          <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]">
-                            {planSession.plan}
-                          </span>
-                        </div>
-                      </div>
-                      <Link
-                        href="/login"
+                <AnimatePresence>
+                  {profileOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-40"
                         onClick={() => setProfileOpen(false)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#1E293B] hover:bg-[#F8FAFC]"
+                      />
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.96, y: -6 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.96, y: -4 }}
+                        transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute right-0 top-11 w-64 bg-white rounded-2xl border border-[#E2E8F0] shadow-xl p-2 z-50 space-y-1 origin-top-right"
                       >
-                        <User size={14} className="text-[#64748B]" /> My Student Portal
-                      </Link>
-                      {isStaffAdmin && (
+                        <div className="px-3 py-2.5 border-b border-[#E2E8F0]">
+                          <div className="text-xs font-bold text-[#172554] truncate">
+                            {authSession.user.full_name}
+                          </div>
+                          <div className="text-[11px] font-mono text-[#64748B] truncate">
+                            {authSession.user.email}
+                          </div>
+                          <div className="flex items-center gap-1.5 mt-1.5">
+                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-[#EEF2FF] text-[#4F46E5]">
+                              {userRole}
+                            </span>
+                            <span className="text-[10px] font-mono font-bold uppercase px-2 py-0.5 rounded-full bg-[#F8FAFC] text-[#64748B] border border-[#E2E8F0]">
+                              {planSession.plan}
+                            </span>
+                          </div>
+                        </div>
                         <Link
-                          href="/admin"
+                          href="/login"
                           onClick={() => setProfileOpen(false)}
-                          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#4F46E5] bg-[#EEF2FF]/60 hover:bg-[#EEF2FF]"
+                          className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#1E293B] hover:bg-[#F8FAFC]"
                         >
-                          <ShieldCheck size={14} /> Executive Admin Console
+                          <User size={14} className="text-[#64748B]" /> My Student Portal
                         </Link>
-                      )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setProfileOpen(false);
-                          setUpgradeOpen(true);
-                        }}
-                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#1E293B] hover:bg-[#F8FAFC] cursor-pointer text-left"
-                      >
-                        <Sparkles size={14} className="text-[#4F46E5]" />
-                        {proActive ? "Manage Pro Pass" : "Upgrade to CAP Pro"}
-                      </button>
-                      <div className="pt-1 border-t border-[#E2E8F0]">
+                        {isStaffAdmin && (
+                          <Link
+                            href="/admin"
+                            onClick={() => setProfileOpen(false)}
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#4F46E5] bg-[#EEF2FF]/60 hover:bg-[#EEF2FF]"
+                          >
+                            <ShieldCheck size={14} /> Executive Admin Console
+                          </Link>
+                        )}
                         <button
                           type="button"
-                          onClick={handleQuickSignOut}
-                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer text-left"
+                          onClick={() => {
+                            setProfileOpen(false);
+                            setUpgradeOpen(true);
+                          }}
+                          className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#1E293B] hover:bg-[#F8FAFC] cursor-pointer text-left"
                         >
-                          <LogOut size={14} /> Sign Out &amp; Revoke Session
+                          <Sparkles size={14} className="text-[#4F46E5]" />
+                          {proActive ? "Manage Pro Pass" : "Upgrade to CAP Pro"}
                         </button>
-                      </div>
-                    </div>
-                  </>
-                )}
+                        <div className="pt-1 border-t border-[#E2E8F0]">
+                          <button
+                            type="button"
+                            onClick={handleQuickSignOut}
+                            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-red-600 hover:bg-red-50 cursor-pointer text-left"
+                          >
+                            <LogOut size={14} /> Sign Out &amp; Revoke Session
+                          </button>
+                        </div>
+                      </motion.div>
+                    </>
+                  )}
+                </AnimatePresence>
               </div>
             ) : (
               <Link
                 href="/login"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#172554] hover:bg-[#1E3A8A] text-white text-xs font-semibold transition-colors whitespace-nowrap"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#172554] hover:bg-[#1E3A8A] text-white text-xs font-semibold transition-colors whitespace-nowrap shadow-2xs"
               >
                 <LogIn size={13} />
                 <span>Sign In</span>
               </Link>
             )}
           </div>
+          </div>
+
+          {/* DEDICATED TABLET QUICK-SWITCH BAR (768px <= width < 1024px) */}
+          <div className="hidden md:flex lg:hidden items-center gap-1.5 px-4 py-2 border-t border-[#E2E8F0]/70 overflow-x-auto no-scrollbar bg-[#F8FAFC]/80">
+            {tabletQuickLinks.map((q) => {
+              const active = q.match(pathname);
+              return (
+                <Link
+                  key={q.href}
+                  href={q.href}
+                  className={`relative px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                    active
+                      ? "text-white"
+                      : "bg-white text-[#64748B] hover:text-[#172554] border border-[#E2E8F0]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="tablet-quick-pill"
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-[#172554] shadow-2xs"
+                    />
+                  )}
+                  <span className="relative z-10">{q.label}</span>
+                </Link>
+              );
+            })}
+          </div>
         </header>
 
         {/* MOBILE & TABLET SLIDE-OVER NAVIGATION DRAWER (< 1024px) */}
-        {mobileOpen && (
-          <div className="lg:hidden fixed inset-0 z-50 flex">
-            <div
-              className="fixed inset-0 bg-[#172554]/45 backdrop-blur-xs"
-              onClick={() => setMobileOpen(false)}
-            />
-            <div className="animate-fade-in relative z-10 w-[86vw] max-w-sm bg-white h-full border-r border-[#E2E8F0] shadow-2xl flex flex-col">
+        <AnimatePresence>
+          {mobileOpen && (
+            <div className="lg:hidden fixed inset-0 z-50 flex">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.18 }}
+                className="fixed inset-0 bg-[#172554]/45 backdrop-blur-xs"
+                onClick={() => setMobileOpen(false)}
+              />
+              <motion.div
+                initial={{ x: "-100%" }}
+                animate={{ x: 0 }}
+                exit={{ x: "-100%" }}
+                transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                className="relative z-10 w-[86vw] max-w-sm bg-white h-full border-r border-[#E2E8F0] shadow-2xl flex flex-col"
+              >
               <div className="h-14 px-4 border-b border-[#E2E8F0] flex items-center justify-between shrink-0">
                 <BrandLogo variant="compact" theme="light" size="sm" />
                 <button
@@ -958,12 +1045,21 @@ export default function NavigationShell({
                   {proActive ? "Pro Active" : "Unlock Pro • ₹199"}
                 </button>
               </div>
+              </motion.div>
             </div>
-          </div>
-        )}
+          )}
+        </AnimatePresence>
 
-        {/* MAIN PAGE CONTENT */}
-        <main className="flex-1 flex flex-col min-w-0">{children}</main>
+        {/* MAIN PAGE CONTENT WITH SILKY GPU ROUTE ENTRANCE */}
+        <motion.main
+          key={pathname}
+          initial={{ opacity: 0, y: 5 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+          className="flex-1 flex flex-col min-w-0"
+        >
+          {children}
+        </motion.main>
 
         {/* COMPACT ENTERPRISE FOOTER */}
         <footer className="bg-white border-t border-[#E2E8F0] py-5 pb-24 md:pb-5 text-xs text-[#64748B] print:hidden">
@@ -1016,17 +1112,26 @@ export default function NavigationShell({
       </div>
 
       {/* INFO & SHORTLIST MODALS */}
-      {modalType && (
-        <div
-          className="fixed inset-0 bg-[#172554]/50 backdrop-blur-xs z-50 flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setModalType(null)}
-        >
-          <div
-            className="animate-fade-in bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 md:p-8"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {modalType && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16 }}
+            className="fixed inset-0 bg-[#172554]/50 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setModalType(null)}
           >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.96, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 6 }}
+              transition={{ type: "spring", stiffness: 420, damping: 32 }}
+              className="bg-white rounded-2xl border border-[#E2E8F0] shadow-2xl max-w-2xl w-full max-h-[88dvh] overflow-y-auto p-5 sm:p-6 md:p-8"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between mb-6 pb-4 border-b border-[#E2E8F0]">
               <div className="flex items-center gap-2.5">
                 {modalType === "shortlist" ? (
@@ -1241,16 +1346,17 @@ export default function NavigationShell({
                 </p>
               </div>
             )}
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* MOBILE BOTTOM NAVIGATION BAR (< 768px) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] shadow-[0_-4px_16px_rgba(23,37,84,0.05)] pb-safe print:hidden"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-[#E2E8F0] shadow-[0_-6px_24px_rgba(23,37,84,0.06)] pb-safe print:hidden"
       >
-        <div className="grid grid-cols-5 h-15 px-1">
+        <div className="grid grid-cols-5 h-16 px-1.5">
           {[
             {
               href: "/all-india",
@@ -1260,12 +1366,17 @@ export default function NavigationShell({
             },
             { href: "/", label: "MHT-CET", icon: Compass, active: pathname === "/" },
             {
+              href: "/branches",
+              label: "Branches",
+              icon: BookOpen,
+              active: pathname.startsWith("/branches"),
+            },
+            {
               href: "/option-form",
               label: "Options",
               icon: ListOrdered,
               active: pathname.startsWith("/option-form"),
             },
-            { href: "/map", label: "Map", icon: MapPin, active: pathname.startsWith("/map") },
           ].map((tab) => {
             const Icon = tab.icon;
             return (
@@ -1273,12 +1384,19 @@ export default function NavigationShell({
                 key={tab.href}
                 href={tab.href}
                 onClick={() => setMobileOpen(false)}
-                className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors active:scale-95 ${
                   tab.active ? "text-[#4F46E5]" : "text-[#64748B]"
                 }`}
               >
+                {tab.active && (
+                  <motion.span
+                    layoutId="mobile-dock-active"
+                    transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                    className="absolute top-0 inset-x-3 h-0.5 rounded-b-full bg-[#4F46E5]"
+                  />
+                )}
                 <span
-                  className={`p-1 rounded-xl transition-colors ${
+                  className={`p-1.5 rounded-xl transition-colors ${
                     tab.active ? "bg-[#EEF2FF]" : ""
                   }`}
                 >
@@ -1297,7 +1415,7 @@ export default function NavigationShell({
             }`}
           >
             <span
-              className={`p-1 rounded-xl transition-colors ${
+              className={`p-1.5 rounded-xl transition-colors ${
                 mobileOpen ? "bg-[#EEF2FF]" : ""
               }`}
             >

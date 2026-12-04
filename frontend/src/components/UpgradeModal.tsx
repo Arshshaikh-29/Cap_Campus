@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import axios from "axios";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   X,
   Crown,
@@ -127,7 +128,11 @@ export default function UpgradeModal({
   } | null>(null);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      document.body.style.overflow = "";
+      return;
+    }
+    document.body.style.overflow = "hidden";
 
     setSelectedPlan(initialPlan);
     setErrorMsg("");
@@ -169,10 +174,11 @@ export default function UpgradeModal({
       })
       .catch(() => setRazorpayEnabled(false))
       .finally(() => setConfigLoaded(true));
+    return () => {
+      document.body.style.overflow = "";
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialPlan]);
-
-  if (!open) return null;
 
   const activePlanDef = PLAN_DEFINITIONS[selectedPlan];
 
@@ -433,86 +439,87 @@ export default function UpgradeModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white rounded-3xl border border-[#E2E8F0] shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Top Header */}
-        <div className="sticky top-0 bg-white/95 backdrop-blur-md z-10 px-6 py-5 border-b border-[#E2E8F0] flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <BrandLogo variant="icon" theme="light" size="md" />
-            <div>
-              <h3 className="text-base sm:text-lg font-bold text-[#172554] leading-tight">
-                Upgrade to CAP Compass Pro
-              </h3>
-              <p className="text-xs text-[#64748B]">
-                {reason || "Pay directly via UPI / GPay / Cards — unlocks automatically!"}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-            aria-label="Close upgrade modal"
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.16 }}
+          className="fixed inset-0 bg-[#172554]/55 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 18 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 12 }}
+            transition={{ type: "spring", stiffness: 420, damping: 32 }}
+            className="bg-white rounded-t-3xl sm:rounded-3xl border border-[#E2E8F0] shadow-2xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
           >
-            <X size={20} />
-          </button>
-        </div>
+            {/* Top Header */}
+            <div className="sticky top-0 glass-bar z-10 px-4 sm:px-6 py-4 sm:py-5 border-b border-[#E2E8F0] flex items-center justify-between">
+              <div className="flex items-center gap-3 min-w-0">
+                <BrandLogo variant="icon" theme="light" size="md" />
+                <div className="min-w-0">
+                  <h3 className="text-base sm:text-lg font-bold text-[#172554] leading-tight truncate">
+                    Upgrade to CAP Compass Pro
+                  </h3>
+                  <p className="text-xs text-[#64748B] truncate">
+                    {reason || "Pay directly via UPI / GPay / Cards — unlocks automatically!"}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="p-2 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                aria-label="Close upgrade modal"
+              >
+                <X size={20} />
+              </button>
+            </div>
 
-        {/* 3-Tab Switcher */}
-        <div className="px-6 pt-5">
-          <div className="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl border border-[#E2E8F0]">
-            <button
-              type="button"
-              onClick={() => {
-                setTab("instant");
-                setErrorMsg("");
-              }}
-              className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                tab === "instant"
-                  ? "bg-white text-[#172554] shadow-xs ring-1 ring-slate-900/5"
-                  : "text-slate-600 hover:text-[#172554]"
-              }`}
-            >
-              <Zap size={13} className="text-electric-blue" /> Instant Pay
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab("manual");
-                setErrorMsg("");
-              }}
-              className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                tab === "manual"
-                  ? "bg-white text-[#172554] shadow-xs ring-1 ring-slate-900/5"
-                  : "text-slate-600 hover:text-[#172554]"
-              }`}
-            >
-              <Smartphone size={13} className="text-indigo-600" /> GPay UTR
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab("activate");
-                setErrorMsg("");
-              }}
-              className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-                tab === "activate"
-                  ? "bg-white text-[#172554] shadow-xs ring-1 ring-slate-900/5"
-                  : "text-slate-600 hover:text-[#172554]"
-              }`}
-            >
-              <KeyRound size={13} className="text-emerald-600" /> Access Key
-            </button>
-          </div>
-        </div>
+            {/* 3-Tab Switcher */}
+            <div className="px-4 sm:px-6 pt-4 sm:pt-5">
+              <div className="grid grid-cols-3 gap-1 p-1 bg-[#F8FAFC] rounded-xl border border-[#E2E8F0]">
+                {(
+                  [
+                    { id: "instant" as const, label: "Instant Pay", icon: Zap, iconColor: "text-[#4F46E5]" },
+                    { id: "manual" as const, label: "GPay UTR", icon: Smartphone, iconColor: "text-[#4F46E5]" },
+                    { id: "activate" as const, label: "Access Key", icon: KeyRound, iconColor: "text-emerald-600" },
+                  ]
+                ).map((t) => {
+                  const Icon = t.icon;
+                  const active = tab === t.id;
+                  return (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => {
+                        setTab(t.id);
+                        setErrorMsg("");
+                      }}
+                      className={`relative py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                        active ? "text-[#172554]" : "text-[#64748B] hover:text-[#172554]"
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="upgrade-tab-pill"
+                          transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                          className="absolute inset-0 bg-white rounded-lg shadow-2xs ring-1 ring-[#172554]/8"
+                        />
+                      )}
+                      <Icon size={13} className={`relative z-10 ${t.iconColor}`} />
+                      <span className="relative z-10">{t.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
 
-        <div className="p-6 space-y-6">
+            <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
           {/* Plan Selector Cards (shown on Instant & Manual tabs when not completed) */}
           {(tab === "instant" || tab === "manual") && !instantSuccess && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1088,8 +1095,10 @@ export default function UpgradeModal({
               )}
             </div>
           )}
-        </div>
-      </div>
-    </div>
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

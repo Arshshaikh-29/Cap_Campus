@@ -192,9 +192,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
         </Link>
 
         {/* College Header Card */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-border shadow-xs relative overflow-hidden">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-electric-blue/10 to-transparent rounded-full blur-2xl -z-10" />
-
+        <div className="surface-card hero-mesh-bg rounded-2xl sm:rounded-3xl p-5 sm:p-7 relative overflow-hidden">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div className="space-y-3 max-w-3xl">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -257,14 +255,14 @@ export default function CollegeDetailClient({ id }: { id: string }) {
               )}
             </div>
 
-            <div className="flex flex-wrap gap-3 w-full md:w-auto">
+            <div className="flex flex-wrap gap-2.5 w-full md:w-auto">
               <button
                 type="button"
                 onClick={toggleCollegeBookmark}
-                className={`px-4 py-2.5 rounded-xl font-semibold text-xs border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl font-semibold text-xs border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                   isCollegeBookmarked
                     ? "bg-electric-blue/10 text-electric-blue border-electric-blue/30"
-                    : "bg-soft-bg hover:bg-gray-200 text-primary border-border"
+                    : "bg-white hover:bg-[#F8FAFC] text-primary border-border"
                 }`}
               >
                 <Bookmark
@@ -275,7 +273,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
               </button>
               <Link
                 href={`/compare?colleges=${college.college_code}`}
-                className="px-4 py-2.5 bg-soft-bg hover:bg-gray-200 text-primary border border-border rounded-xl font-semibold text-xs transition-all flex items-center justify-center gap-1.5"
+                className="flex-1 sm:flex-initial px-4 py-2.5 bg-white hover:bg-[#F8FAFC] text-primary border border-border rounded-xl font-semibold text-xs transition-all flex items-center justify-center gap-1.5"
               >
                 <Scale size={14} /> Compare
               </Link>
@@ -283,7 +281,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
                 href={directWebsiteUrl || cetPortalUrl || officialSearchUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-4 py-2.5 bg-[#4F46E5] hover:bg-[#4338CA] text-white rounded-xl font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
+                className="w-full sm:w-auto px-4 py-2.5 bg-[#4F46E5] hover:bg-[#4338CA] text-white rounded-xl font-semibold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5"
               >
                 <Globe size={14} />
                 {directWebsiteUrl ? "Official Website" : "Official CET Profile"}
@@ -292,7 +290,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-5 mt-8 pt-8 border-t border-border">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 sm:gap-5 mt-7 pt-6 border-t border-border">
             <div>
               <div className="text-xs text-text-secondary">
                 Sanctioned Intake

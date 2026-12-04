@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import axios from "axios";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   Activity,
   ArrowRight,
@@ -195,8 +196,14 @@ export default function CommandPalette({
       setQuery("");
       setColleges([]);
       setActiveIdx(0);
+      document.body.style.overflow = "hidden";
       setTimeout(() => inputRef.current?.focus(), 20);
+    } else {
+      document.body.style.overflow = "";
     }
+    return () => {
+      document.body.style.overflow = "";
+    };
   }, [open]);
 
   useEffect(() => {
@@ -249,8 +256,6 @@ export default function CommandPalette({
     setActiveIdx(0);
   }, [query, colleges.length]);
 
-  if (!open) return null;
-
   const navigateTo = (href: string) => {
     onClose();
     router.push(href);
@@ -276,15 +281,25 @@ export default function CommandPalette({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-[70] bg-slate-950/55 backdrop-blur-xs flex items-start justify-center pt-[10vh] px-4"
-      onClick={onClose}
-    >
-      <div
-        className="bg-white w-full max-w-2xl rounded-2xl border border-[#E2E8F0] shadow-2xl overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={handleKeyDown}
-      >
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.15 }}
+          className="fixed inset-0 z-[70] bg-[#172554]/50 backdrop-blur-xs flex items-start justify-center pt-[6vh] sm:pt-[10vh] px-3 sm:px-4"
+          onClick={onClose}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: -10 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: -6 }}
+            transition={{ type: "spring", stiffness: 450, damping: 32 }}
+            className="bg-white w-full max-w-2xl rounded-2xl border border-[#E2E8F0] shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={handleKeyDown}
+          >
         {/* Search Input */}
         <div className="flex items-center gap-3 px-4 py-3.5 border-b border-slate-200">
           <Search size={18} className="text-electric-blue shrink-0" />
@@ -430,7 +445,9 @@ export default function CommandPalette({
           </div>
           <BrandLogo variant="compact" theme="light" size="sm" />
         </div>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

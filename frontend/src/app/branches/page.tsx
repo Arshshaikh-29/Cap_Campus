@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
+import { motion } from "framer-motion";
 import {
   ArrowLeftRight,
   ArrowRight,
@@ -253,30 +254,37 @@ export default function BranchesAndSyllabusPage() {
         )}
 
         {/* Primary Mode Tabs */}
-        <div className="flex flex-wrap gap-2 p-1.5 bg-white rounded-2xl border border-[#E2E8F0] w-fit">
-          {[
-            { id: "syllabus", label: "Branches & 8-Sem Syllabus", icon: BookOpen },
-            { id: "compare", label: "Compare 2 Branches", icon: ArrowLeftRight },
-            { id: "spot", label: "Spot (ACAP) & ILS Seats", icon: Users },
-          ].map((t) => {
-            const Icon = t.icon;
-            const active = activeTab === t.id;
-            return (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setActiveTab(t.id as any)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-all cursor-pointer ${
-                  active
-                    ? "bg-[#4F46E5] text-white shadow-xs"
-                    : "text-[#1E293B] hover:bg-[#F8FAFC]"
-                }`}
-              >
-                <Icon size={14} />
-                {t.label}
-              </button>
-            );
-          })}
+        <div className="overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="inline-flex items-center gap-1 p-1.5 surface-card rounded-2xl min-w-max">
+            {[
+              { id: "syllabus", label: "Branches & 8-Sem Syllabus", icon: BookOpen },
+              { id: "compare", label: "Compare 2 Branches", icon: ArrowLeftRight },
+              { id: "spot", label: "Spot (ACAP) & ILS Seats", icon: Users },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setActiveTab(t.id as any)}
+                  className={`relative px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                    active ? "text-white" : "text-[#1E293B] hover:bg-[#F8FAFC]"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="branches-mode-tab"
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-xl bg-[#4F46E5] shadow-xs"
+                    />
+                  )}
+                  <Icon size={14} className="relative z-10" />
+                  <span className="relative z-10">{t.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* ================================================================= */}
@@ -285,14 +293,14 @@ export default function BranchesAndSyllabusPage() {
         {activeTab === "syllabus" && (
           <div className="space-y-5">
             {/* Domain Chips + Search */}
-            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="surface-card rounded-2xl p-3.5 sm:p-4 flex flex-col md:flex-row gap-3 md:items-center justify-between">
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 md:pb-0 md:flex-wrap">
                 {["All", ...domains].map((d) => (
                   <button
                     key={d}
                     type="button"
                     onClick={() => setDomainFilter(d)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer ${
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border whitespace-nowrap transition-all cursor-pointer ${
                       domainFilter === d
                         ? "bg-[#172554] text-white border-[#172554]"
                         : "bg-[#F8FAFC] text-[#1E293B] border-[#E2E8F0] hover:border-[#4F46E5]/40"
@@ -302,7 +310,7 @@ export default function BranchesAndSyllabusPage() {
                   </button>
                 ))}
               </div>
-              <div className="relative w-full md:w-72">
+              <div className="relative w-full md:w-72 shrink-0">
                 <Search
                   size={14}
                   className="absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]"
@@ -318,13 +326,69 @@ export default function BranchesAndSyllabusPage() {
             </div>
 
             {loadingCatalog ? (
-              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-12 flex justify-center">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#4F46E5]" />
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <div className="hidden lg:block lg:col-span-4 space-y-2.5">
+                  {[1, 2, 3, 4, 5, 6].map((n) => (
+                    <div key={n} className="h-20 rounded-2xl skeleton-shimmer border border-[#E2E8F0]" />
+                  ))}
+                </div>
+                <div className="lg:col-span-8 space-y-4">
+                  <div className="h-56 rounded-3xl skeleton-shimmer border border-[#E2E8F0]" />
+                  <div className="h-72 rounded-3xl skeleton-shimmer border border-[#E2E8F0]" />
+                </div>
               </div>
             ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                {/* Left Column: Branch Directory Rail */}
-                <div className="lg:col-span-4 bg-white rounded-2xl border border-[#E2E8F0] p-3 space-y-1.5 lg:sticky lg:top-20 max-h-[420px] lg:max-h-[calc(100vh-120px)] overflow-y-auto">
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+                {/* Mobile & Tablet Compact Discipline Selector (< 1024px — eliminates nested vertical scroll trap) */}
+                <div className="lg:hidden surface-card rounded-2xl p-3.5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="mobile-branch-picker"
+                      className="text-[11px] font-bold uppercase tracking-wider text-[#64748B]"
+                    >
+                      Select Engineering Discipline ({filteredBranches.length})
+                    </label>
+                    {activeBranch?.intake_stats?.total_sanctioned_intake ? (
+                      <span className="text-[11px] font-mono font-bold text-[#4F46E5] bg-[#EEF2FF] px-2 py-0.5 rounded-md">
+                        {Number(activeBranch.intake_stats.total_sanctioned_intake).toLocaleString()} MH seats
+                      </span>
+                    ) : null}
+                  </div>
+                  <select
+                    id="mobile-branch-picker"
+                    value={activeBranch?.slug || ""}
+                    onChange={(e) => setSelectedSlug(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] text-xs sm:text-sm font-bold text-[#172554] focus:outline-none focus:border-[#4F46E5]"
+                  >
+                    {filteredBranches.map((b) => (
+                      <option key={b.slug} value={b.slug}>
+                        {b.short_code} — {b.title}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-0.5">
+                    {filteredBranches.map((b) => {
+                      const selected = b.slug === activeBranch?.slug;
+                      return (
+                        <button
+                          key={b.slug}
+                          type="button"
+                          onClick={() => setSelectedSlug(b.slug)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap border transition-colors cursor-pointer shrink-0 ${
+                            selected
+                              ? "bg-[#4F46E5] text-white border-[#4F46E5] shadow-2xs"
+                              : "bg-white text-[#172554] border-[#E2E8F0] hover:bg-[#F8FAFC]"
+                          }`}
+                        >
+                          {b.short_code}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Desktop Left Column: Branch Directory Rail (>= 1024px) */}
+                <div className="hidden lg:block lg:col-span-4 surface-card rounded-2xl p-3 space-y-1.5 lg:sticky lg:top-20 lg:max-h-[calc(100vh-110px)] overflow-y-auto">
                   <div className="px-2 py-1 text-[11px] font-bold uppercase tracking-wider text-[#64748B] flex items-center justify-between">
                     <span>Disciplines ({filteredBranches.length})</span>
                     <span>2026 Intake</span>
@@ -374,7 +438,13 @@ export default function BranchesAndSyllabusPage() {
 
                 {/* Right Column: Active Branch Deep-Dive & 8-Semester Syllabus */}
                 {activeBranch && (
-                  <div className="lg:col-span-8 space-y-6">
+                  <motion.div
+                    key={activeBranch.slug}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+                    className="lg:col-span-8 space-y-6 min-w-0"
+                  >
                     {/* Hero Overview Card */}
                     <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-7 space-y-5 shadow-2xs">
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -868,7 +938,7 @@ export default function BranchesAndSyllabusPage() {
                         </p>
                       )}
                     </div>
-                  </div>
+                  </motion.div>
                 )}
               </div>
             )}

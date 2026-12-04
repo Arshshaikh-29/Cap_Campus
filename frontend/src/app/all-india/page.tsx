@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import axios from "axios";
+import { motion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowDown,
@@ -628,7 +629,7 @@ export default function AllIndiaHubPage() {
 
         {/* 5-Tab Segmented Workspace Rail */}
         <div className="overflow-x-auto no-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
-          <div className="bg-white p-1.5 rounded-2xl border border-[#E2E8F0] inline-flex items-center gap-1 min-w-max shadow-[0_1px_2px_rgba(23,37,84,0.04)]">
+          <div className="surface-card p-1.5 rounded-2xl inline-flex items-center gap-1 min-w-max">
             {[
               {
                 id: "predictor",
@@ -663,13 +664,21 @@ export default function AllIndiaHubPage() {
                   key={t.id}
                   type="button"
                   onClick={() => setSection(t.id as HubSection)}
-                  className={`px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer ${
+                  className={`relative px-3.5 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer ${
                     active
-                      ? "bg-[#172554] text-white shadow-2xs"
+                      ? "text-white"
                       : "text-[#64748B] hover:text-[#172554] hover:bg-[#F8FAFC]"
                   }`}
                 >
-                  <Icon size={14} /> {t.label}
+                  {active && (
+                    <motion.span
+                      layoutId="india-hub-tab"
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-xl bg-[#172554] shadow-2xs"
+                    />
+                  )}
+                  <Icon size={14} className="relative z-10" />
+                  <span className="relative z-10">{t.label}</span>
                 </button>
               );
             })}
@@ -680,31 +689,45 @@ export default function AllIndiaHubPage() {
         {/* SHARED PROFILE INPUT CARD FOR PREDICTOR & R1->R6 DROP RADAR  */}
         {/* ============================================================ */}
         {(section === "predictor" || section === "drops") && (
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-[0_1px_3px_rgba(23,37,84,0.04)] p-6 sm:p-8 space-y-6">
+          <div className="surface-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 space-y-6">
             {/* Exam Mode + Quick Presets */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
-              <div className="inline-flex bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
+              <div className="grid grid-cols-2 sm:inline-flex bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
                 <button
                   type="button"
                   onClick={() => switchExam("JEE_MAIN")}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                  className={`relative px-3 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer transition-colors ${
                     exam === "JEE_MAIN"
-                      ? "bg-[#172554] text-white shadow-2xs"
+                      ? "text-white"
                       : "text-[#64748B] hover:text-[#172554]"
                   }`}
                 >
-                  JEE Main (NIT • IIIT • GFTI)
+                  {exam === "JEE_MAIN" && (
+                    <motion.span
+                      layoutId="india-exam-pill"
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-[#172554] shadow-2xs"
+                    />
+                  )}
+                  <span className="relative z-10">JEE Main (NIT • IIIT • GFTI)</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => switchExam("JEE_ADVANCED")}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-all ${
+                  className={`relative px-3 sm:px-3.5 py-2 rounded-lg text-[11px] sm:text-xs font-bold cursor-pointer transition-colors ${
                     exam === "JEE_ADVANCED"
-                      ? "bg-[#172554] text-white shadow-2xs"
+                      ? "text-white"
                       : "text-[#64748B] hover:text-[#172554]"
                   }`}
                 >
-                  JEE Advanced (23 IITs)
+                  {exam === "JEE_ADVANCED" && (
+                    <motion.span
+                      layoutId="india-exam-pill"
+                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-[#172554] shadow-2xs"
+                    />
+                  )}
+                  <span className="relative z-10">JEE Advanced (23 IITs)</span>
                 </button>
               </div>
 

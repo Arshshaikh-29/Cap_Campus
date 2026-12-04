@@ -644,9 +644,13 @@ export default function Home() {
   return (
     <div className="flex-1 flex flex-col justify-center bg-[#F8FAFC]">
       {step === 1 && (
-        <section className="py-6 sm:py-10 lg:py-12 flex-1 flex flex-col">
+        <section className="hero-mesh-bg py-6 sm:py-10 lg:py-12 flex-1 flex flex-col">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-5">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-[#E2E8F0] shadow-2xs text-[11px] sm:text-xs font-semibold text-[#172554]">
+                <span className="w-2 h-2 rounded-full bg-[#4F46E5]" />
+                <span>2026–27 Official JoSAA, MoE NIRF &amp; MHT-CET Counselling Suite</span>
+              </div>
               <h1 className="text-3xl sm:text-4xl lg:text-[48px] font-extrabold tracking-tight text-[#172554] leading-[1.1]">
                 Engineering Admissions Across{" "}
                 <span className="text-[#4F46E5]">India, Clarified.</span>
@@ -712,30 +716,44 @@ export default function Home() {
             </div>
 
             <div className="lg:col-span-5">
-              <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-[0_12px_36px_-12px_rgba(23,37,84,0.08)] p-4 sm:p-5">
+              <div className="surface-card rounded-2xl sm:rounded-3xl shadow-[0_14px_40px_-12px_rgba(23,37,84,0.10)] p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 mb-3.5">
                   <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] text-[11px] font-bold">
                     <button
                       type="button"
                       onClick={() => setHeroScope("india")}
-                      className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      className={`relative px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
                         heroScope === "india"
-                          ? "bg-[#172554] text-white"
+                          ? "text-white"
                           : "text-[#64748B] hover:text-[#172554]"
                       }`}
                     >
-                      All-India (JoSAA)
+                      {heroScope === "india" && (
+                        <motion.span
+                          layoutId="hero-scope-pill"
+                          transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                          className="absolute inset-0 rounded-lg bg-[#172554] shadow-2xs"
+                        />
+                      )}
+                      <span className="relative z-10">All-India (JoSAA)</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setHeroScope("mh")}
-                      className={`px-2.5 py-1.5 rounded-lg transition-all cursor-pointer ${
+                      className={`relative px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer ${
                         heroScope === "mh"
-                          ? "bg-[#172554] text-white"
+                          ? "text-white"
                           : "text-[#64748B] hover:text-[#172554]"
                       }`}
                     >
-                      Maharashtra CAP
+                      {heroScope === "mh" && (
+                        <motion.span
+                          layoutId="hero-scope-pill"
+                          transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                          className="absolute inset-0 rounded-lg bg-[#172554] shadow-2xs"
+                        />
+                      )}
+                      <span className="relative z-10">Maharashtra CAP</span>
                     </button>
                   </div>
                   <span className="hidden sm:inline-flex text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full shrink-0">
@@ -743,6 +761,14 @@ export default function Home() {
                   </span>
                 </div>
 
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={heroScope}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
+                  >
                 {heroScope === "india" ? (
                   <>
                     <div className="space-y-2.5">
@@ -877,6 +903,8 @@ export default function Home() {
                     </div>
                   </>
                 )}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
           </div>
@@ -903,6 +931,13 @@ export default function Home() {
                   href: "/all-india",
                 },
                 {
+                  icon: BookOpen,
+                  badge: "NEW",
+                  title: "Branches, Syllabus & Intake",
+                  desc: "8-sem curriculum, 1.94L seat matrix & 42K spot seats.",
+                  href: "/branches",
+                },
+                {
                   icon: ListOrdered,
                   badge: "PRO",
                   title: "Option Form & Auditor",
@@ -920,7 +955,7 @@ export default function Home() {
                   icon: Radar,
                   badge: "PRO",
                   title: "Betterment Radar",
-                  desc: "Round 1 to Round 4 cutoff drops.",
+                  desc: "Round 1 to Round 4 cutoff drops & ACAP watchlist.",
                   href: "/betterment",
                 },
                 {
@@ -930,20 +965,13 @@ export default function Home() {
                   desc: "Scholarship waivers vs NIRF median salary.",
                   href: "/roi-finder",
                 },
-                {
-                  icon: BarChart3,
-                  badge: null,
-                  title: "Cutoff Analytics",
-                  desc: "2023–2026 round-by-round trend charts.",
-                  href: "/analytics",
-                },
               ].map((card) => {
                 const Icon = card.icon;
                 return (
                   <Link
                     key={card.href}
                     href={card.href}
-                    className="bg-white rounded-2xl border border-[#E2E8F0] p-4 sm:p-5 hover:border-[#4F46E5]/40 transition-all flex items-start gap-3.5 group"
+                    className="interactive-card rounded-2xl p-4 sm:p-5 flex items-start gap-3.5 group"
                   >
                     <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center shrink-0 group-hover:bg-[#4F46E5] group-hover:text-white transition-colors">
                       <Icon size={18} />
@@ -954,7 +982,13 @@ export default function Home() {
                           {card.title}
                         </h3>
                         {card.badge && (
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#4F46E5]">
+                          <span
+                            className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
+                              card.badge === "NEW"
+                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                                : "bg-[#EEF2FF] text-[#4F46E5]"
+                            }`}
+                          >
                             {card.badge}
                           </span>
                         )}
@@ -2508,7 +2542,7 @@ export default function Home() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: Math.min(idx * 0.015, 0.2) }}
                       key={`${p.college_code}-${p.branch}-${idx}`}
-                      className="bg-white rounded-2xl p-4 sm:p-5 border border-[#E2E8F0] hover:border-[#4F46E5]/40 transition-all flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 sm:gap-5"
+                      className="interactive-card rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 sm:gap-5"
                     >
                       {/* Left Column: College, Branch & 3-Year Category History */}
                       <div className="space-y-2 flex-1 min-w-0">

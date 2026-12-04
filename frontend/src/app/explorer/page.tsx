@@ -234,18 +234,18 @@ export default function ExplorerPage() {
           </div>
 
           {loading ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
               {[...Array(6)].map((_, i) => (
                 <div
                   key={i}
-                  className="bg-white rounded-2xl p-6 border border-border h-48 animate-pulse flex flex-col justify-between"
+                  className="surface-card rounded-2xl p-5 sm:p-6 h-48 flex flex-col justify-between"
                 >
                   <div className="space-y-3">
-                    <div className="w-16 h-4 bg-gray-200 rounded" />
-                    <div className="w-full h-6 bg-gray-200 rounded" />
-                    <div className="w-2/3 h-4 bg-gray-200 rounded" />
+                    <div className="w-20 h-4 skeleton-shimmer rounded-md" />
+                    <div className="w-full h-6 skeleton-shimmer rounded-md" />
+                    <div className="w-2/3 h-4 skeleton-shimmer rounded-md" />
                   </div>
-                  <div className="w-24 h-4 bg-gray-200 rounded" />
+                  <div className="w-28 h-4 skeleton-shimmer rounded-md" />
                 </div>
               ))}
             </div>
@@ -275,13 +275,13 @@ export default function ExplorerPage() {
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
                 {colleges.map((c, i) => {
                   const isSaved = bookmarkedColleges.has(c.college_code);
                   return (
                     <div
                       key={`${c.college_code}-${i}`}
-                      className="bg-white rounded-2xl p-6 border border-border hover:border-electric-blue/50 shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group"
+                      className="interactive-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between group"
                     >
                       <div className="space-y-3">
                         <div className="flex justify-between items-center">
