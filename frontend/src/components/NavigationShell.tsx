@@ -527,6 +527,23 @@ export default function NavigationShell({
     { href: "/map", label: "Map", match: (p: string) => p.startsWith("/map") },
   ];
 
+  // Distraction-free full-viewport authentication screen when signed out (except /admin)
+  if (!pathname.startsWith("/admin")) {
+    if (!authHydrated) {
+      return (
+        <div className="min-h-screen hero-mesh-bg flex items-center justify-center">
+          <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-full bg-white border border-[#E2E8F0] shadow-2xs text-xs font-semibold text-[#475569]">
+            <span className="w-3.5 h-3.5 rounded-full border-2 border-[#4F46E5] border-t-transparent animate-spin" />
+            <span>Loading workspace…</span>
+          </div>
+        </div>
+      );
+    }
+    if (!isSignedIn) {
+      return <AuthGate pageName={crumb.page} />;
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#F8FAFC] text-[#1E293B] flex">
       {/* ENTERPRISE DESKTOP SIDEBAR (lg: >= 1024px) */}
@@ -1111,26 +1128,15 @@ export default function NavigationShell({
           )}
         </AnimatePresence>
 
-        {/* MAIN PAGE CONTENT WITH SILKY GPU ROUTE ENTRANCE & STRICT AUTH GATE */}
+        {/* MAIN PAGE CONTENT WITH SILKY GPU ROUTE ENTRANCE */}
         <motion.main
-          key={`${pathname}-${isSignedIn ? "authed" : "guest"}`}
+          key={pathname}
           initial={{ opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="flex-1 flex flex-col min-w-0"
         >
-          {isPublicRoute ? (
-            children
-          ) : !authHydrated ? (
-            <div className="flex-1 flex items-center justify-center py-20 text-xs font-semibold text-[#64748B] gap-2">
-              <span className="w-4 h-4 rounded-full border-2 border-[#4F46E5] border-t-transparent animate-spin" />
-              <span>Checking sign-in session…</span>
-            </div>
-          ) : isSignedIn ? (
-            children
-          ) : (
-            <AuthGate pageName={crumb.page} />
-          )}
+          {children}
         </motion.main>
 
         {/* COMPACT ENTERPRISE FOOTER */}
