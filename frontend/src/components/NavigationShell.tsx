@@ -26,6 +26,7 @@ import {
   Layers,
   LayoutGrid,
   ListOrdered,
+  Lock,
   LogIn,
   LogOut,
   MapPin,
@@ -46,6 +47,7 @@ import BrandLogo from "@/components/BrandLogo";
 import UpgradeModal from "@/components/UpgradeModal";
 import CommandPalette from "@/components/CommandPalette";
 import AIChatbotWidget from "@/components/AIChatbotWidget";
+import AuthGate from "@/components/AuthGate";
 import { showToast } from "@/components/ui/ToastProvider";
 import {
   PlanSession,
@@ -58,10 +60,15 @@ import {
   AuthSession,
   clearStoredAuth,
   getStoredAuth,
+  installAuthInterceptors,
   logoutFromServer,
   saveStoredAuth,
   syncProfileToCloud,
 } from "@/lib/auth";
+
+if (typeof window !== "undefined") {
+  installAuthInterceptors();
+}
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -300,6 +307,7 @@ export default function NavigationShell({
   const [bookmarks, setBookmarks] = useState<BookmarkedItem[]>([]);
   const [planSession, setPlanSession] = useState<PlanSession>({ plan: "free" });
   const [authSession, setAuthSession] = useState<AuthSession | null>(null);
+  const [authHydrated, setAuthHydrated] = useState(false);
   const [upgradeOpen, setUpgradeOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
   const [upgradePlan, setUpgradePlan] = useState<"pro" | "vip">("pro");
@@ -313,10 +321,15 @@ export default function NavigationShell({
       // ignore
     }
 
+    installAuthInterceptors();
     const sync = () => setBookmarks(getStoredBookmarks());
     const syncPlan = () => setPlanSession(getStoredPlan());
     const syncAuth = () => setAuthSession(getStoredAuth());
     const onOpenUpgrade = (e: Event) => {
+      if (!getStoredAuth()?.token) {
+        router.push("/login");
+        return;
+      }
       const custom = e as CustomEvent<{ plan?: "pro" | "vip"; reason?: string }>;
       setUpgradePlan(custom.detail?.plan || "pro");
       setUpgradeReason(custom.detail?.reason);
@@ -325,6 +338,7 @@ export default function NavigationShell({
     sync();
     syncPlan();
     syncAuth();
+    setAuthHydrated(true);
 
     const verifyStoredGoogleSession = async () => {
       const curAuth = getStoredAuth();
@@ -411,7 +425,9 @@ export default function NavigationShell({
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setCmdOpen((prev) => !prev);
+        if (getStoredAuth()?.token) {
+          setCmdOpen((prev) => !prev);
+        }
       }
     };
 
@@ -471,7 +487,10 @@ export default function NavigationShell({
     showToast("Signed out safely", "success", "Your session token was revoked on the server.");
   };
 
-  const proActive = isProActive(planSession);
+  const isSignedIn = Boolean(authSession?.token);
+  const isPublicRoute =
+    pathname.startsWith("/login") || pathname.startsWith("/admin");
+  const proActive = isSignedIn && isProActive(planSession);
   const userRole = authSession?.user?.role || "student";
   const isStaffAdmin = userRole === "admin" || userRole === "super_admin";
   const crumb = getBreadcrumbLabel(pathname);
@@ -608,16 +627,21 @@ export default function NavigationShell({
                         <span className="text-[13px] truncate">{item.label}</span>
                       )}
                     </span>
-                    {!sidebarCollapsed && item.badge && (
-                      <span
-                        className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
-                          active
-                            ? "bg-[#4F46E5] text-white"
-                            : "bg-[#EEF2FF] text-[#4F46E5]"
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
+                    {!sidebarCollapsed && !isSignedIn ? (
+                      <Lock size={12} className="text-[#94A3B8] shrink-0" />
+                    ) : (
+                      !sidebarCollapsed &&
+                      item.badge && (
+                        <span
+                          className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded-md ${
+                            active
+                              ? "bg-[#4F46E5] text-white"
+                              : "bg-[#EEF2FF] text-[#4F46E5]"
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )
                     )}
                   </Link>
                 );
@@ -670,7 +694,18 @@ export default function NavigationShell({
 
         {/* Bottom Sidebar Plan Card */}
         <div className="p-3 border-t border-[#E2E8F0] shrink-0">
-          {sidebarCollapsed ? (
+          {!isSignedIn ? (
+            <Link
+              href="/login"
+              title="Sign in with Google to access all tools"
+              className={`w-full rounded-xl bg-[#172554] hover:bg-[#1E3A8A] text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                sidebarCollapsed ? "p-2.5" : "py-2.5 px-3"
+              }`}
+            >
+              <LogIn size={14} />
+              {!sidebarCollapsed && <span>Sign In to Unlock</span>}
+            </Link>
+          ) : sidebarCollapsed ? (
             <button
               type="button"
               onClick={() => {
@@ -760,51 +795,55 @@ export default function NavigationShell({
 
           {/* Right: Global Search, Shortlist & Profile Menu */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {/* Global Command Search Trigger */}
-            <button
-              type="button"
-              onClick={() => setCmdOpen(true)}
-              title="Search colleges or tools (Ctrl+K)"
-              className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-[#CBD5E1] text-[#64748B] hover:text-[#172554] transition-all cursor-pointer"
-            >
-              <Search size={14} className="text-[#4F46E5] shrink-0" />
-              <span className="hidden md:inline text-xs font-medium pr-2">
-                Search...
-              </span>
-              <kbd className="hidden lg:inline-flex items-center text-[10px] font-mono font-semibold text-[#64748B] bg-white px-1.5 py-0.5 rounded border border-[#E2E8F0]">
-                Ctrl K
-              </kbd>
-            </button>
-
-            {/* Shortlist Button */}
-            <button
-              type="button"
-              onClick={() => setModalType("shortlist")}
-              title="Saved Shortlist"
-              aria-label="Open saved shortlist"
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#1E293B] transition-colors cursor-pointer"
-            >
-              <Bookmark
-                size={15}
-                className={
-                  bookmarks.length > 0
-                    ? "text-[#4F46E5] fill-[#4F46E5]"
-                    : "text-[#64748B]"
-                }
-              />
-              <span className="hidden xl:inline text-xs font-semibold">
-                Shortlist
-              </span>
-              <span
-                className={`font-mono text-[11px] font-bold px-1.5 py-0.2 rounded-md ${
-                  bookmarks.length > 0
-                    ? "bg-[#4F46E5] text-white"
-                    : "bg-[#F1F5F9] text-[#64748B]"
-                }`}
+            {/* Global Command Search Trigger (Logged-in users only) */}
+            {isSignedIn && (
+              <button
+                type="button"
+                onClick={() => setCmdOpen(true)}
+                title="Search colleges or tools (Ctrl+K)"
+                className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-white hover:border-[#CBD5E1] text-[#64748B] hover:text-[#172554] transition-all cursor-pointer"
               >
-                {bookmarks.length}
-              </span>
-            </button>
+                <Search size={14} className="text-[#4F46E5] shrink-0" />
+                <span className="hidden md:inline text-xs font-medium pr-2">
+                  Search...
+                </span>
+                <kbd className="hidden lg:inline-flex items-center text-[10px] font-mono font-semibold text-[#64748B] bg-white px-1.5 py-0.5 rounded border border-[#E2E8F0]">
+                  Ctrl K
+                </kbd>
+              </button>
+            )}
+
+            {/* Shortlist Button (Logged-in users only) */}
+            {isSignedIn && (
+              <button
+                type="button"
+                onClick={() => setModalType("shortlist")}
+                title="Saved Shortlist"
+                aria-label="Open saved shortlist"
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[#E2E8F0] bg-white hover:bg-[#F8FAFC] text-[#1E293B] transition-colors cursor-pointer"
+              >
+                <Bookmark
+                  size={15}
+                  className={
+                    bookmarks.length > 0
+                      ? "text-[#4F46E5] fill-[#4F46E5]"
+                      : "text-[#64748B]"
+                  }
+                />
+                <span className="hidden xl:inline text-xs font-semibold">
+                  Shortlist
+                </span>
+                <span
+                  className={`font-mono text-[11px] font-bold px-1.5 py-0.2 rounded-md ${
+                    bookmarks.length > 0
+                      ? "bg-[#4F46E5] text-white"
+                      : "bg-[#F1F5F9] text-[#64748B]"
+                  }`}
+                >
+                  {bookmarks.length}
+                </span>
+              </button>
+            )}
 
             {/* Profile Menu / Sign In */}
             {authSession ? (
@@ -1036,41 +1075,62 @@ export default function NavigationShell({
                 )}
               </div>
 
-              <div className="p-3.5 border-t border-[#E2E8F0] grid grid-cols-2 gap-2 shrink-0 bg-[#F8FAFC]">
-                <Link
-                  href="/login"
-                  onClick={() => setMobileOpen(false)}
-                  className="text-center py-2.5 px-2 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#172554] truncate"
-                >
-                  {authSession
-                    ? authSession.user.full_name.split(" ")[0]
-                    : "Sign In"}
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileOpen(false);
-                    setUpgradeOpen(true);
-                  }}
-                  className="py-2.5 px-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold cursor-pointer truncate"
-                >
-                  {proActive ? "Pro Active" : "Unlock Pro • ₹199"}
-                </button>
+              <div className="p-3.5 border-t border-[#E2E8F0] shrink-0 bg-[#F8FAFC]">
+                {isSignedIn ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      href="/login"
+                      onClick={() => setMobileOpen(false)}
+                      className="text-center py-2.5 px-2 rounded-xl bg-white border border-[#E2E8F0] text-xs font-semibold text-[#172554] truncate"
+                    >
+                      {authSession!.user.full_name.split(" ")[0]}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileOpen(false);
+                        setUpgradeOpen(true);
+                      }}
+                      className="py-2.5 px-2 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-semibold cursor-pointer truncate"
+                    >
+                      {proActive ? "Pro Active" : "Unlock Pro • ₹199"}
+                    </button>
+                  </div>
+                ) : (
+                  <Link
+                    href="/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="w-full py-2.5 px-3 rounded-xl bg-[#172554] hover:bg-[#1E3A8A] text-white text-xs font-semibold flex items-center justify-center gap-1.5"
+                  >
+                    <LogIn size={14} /> Sign In with Google to Unlock
+                  </Link>
+                )}
               </div>
               </motion.div>
             </div>
           )}
         </AnimatePresence>
 
-        {/* MAIN PAGE CONTENT WITH SILKY GPU ROUTE ENTRANCE */}
+        {/* MAIN PAGE CONTENT WITH SILKY GPU ROUTE ENTRANCE & STRICT AUTH GATE */}
         <motion.main
-          key={pathname}
+          key={`${pathname}-${isSignedIn ? "authed" : "guest"}`}
           initial={{ opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
           className="flex-1 flex flex-col min-w-0"
         >
-          {children}
+          {isPublicRoute ? (
+            children
+          ) : !authHydrated ? (
+            <div className="flex-1 flex items-center justify-center py-20 text-xs font-semibold text-[#64748B] gap-2">
+              <span className="w-4 h-4 rounded-full border-2 border-[#4F46E5] border-t-transparent animate-spin" />
+              <span>Checking sign-in session…</span>
+            </div>
+          ) : isSignedIn ? (
+            children
+          ) : (
+            <AuthGate pageName={crumb.page} />
+          )}
         </motion.main>
 
         {/* COMPACT ENTERPRISE FOOTER */}
@@ -1438,14 +1498,18 @@ export default function NavigationShell({
         </div>
       </nav>
 
-      <UpgradeModal
-        open={upgradeOpen}
-        onClose={() => setUpgradeOpen(false)}
-        initialPlan={upgradePlan}
-        reason={upgradeReason}
-      />
-      <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
-      <AIChatbotWidget />
+      {isSignedIn && (
+        <>
+          <UpgradeModal
+            open={upgradeOpen}
+            onClose={() => setUpgradeOpen(false)}
+            initialPlan={upgradePlan}
+            reason={upgradeReason}
+          />
+          <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+          <AIChatbotWidget />
+        </>
+      )}
     </div>
   );
 }

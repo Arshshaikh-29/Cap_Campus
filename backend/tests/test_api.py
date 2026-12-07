@@ -1,8 +1,20 @@
+import os
 import pytest
 from fastapi.testclient import TestClient
 from backend.api.main import app
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _allow_legacy_guest_unit_tests(monkeypatch, request):
+    """
+    Production enforces CAP_REQUIRE_LOGIN=1 by default. Legacy endpoint unit tests
+    opt out via CAP_REQUIRE_LOGIN=0, while test_login_required_for_all_features
+    tests the real default fail-closed login enforcement end-to-end.
+    """
+    if request.node.name != "test_login_required_for_all_features":
+        monkeypatch.setenv("CAP_REQUIRE_LOGIN", "0")
 
 
 def test_health_check():
@@ -2559,6 +2571,125 @@ def test_ai_chatbot_pro_vs_free_token_limits(monkeypatch):
                 db.query(PaymentOrder).filter(PaymentOrder.id.in_(ids)).delete(
                     synchronize_session=False
                 )
+            db.commit()
+        finally:
+            db.close()
+
+
+def test_login_required_for_all_features(monkeypatch):
+    import secrets
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import AIChatUsage, RevokedToken, UserAccount
+    from backend.api.security import is_login_required, issue_user_token
+
+    monkeypatch.delenv("CAP_REQUIRE_LOGIN", raising=False)
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+    assert is_login_required() is True
+
+    # 1. Public endpoints remain accessible without login
+    assert client.get("/api/health").status_code == 200
+    assert client.get("/api/auth/config").status_code == 200
+
+    # 2. Every feature endpoint MUST reject unauthenticated requests with 401 login_required
+    protected_gets = [
+        "/api/filters",
+        "/api/colleges?limit=5",
+        "/api/colleges/6006",
+        "/api/branches",
+        "/api/map/colleges",
+        "/api/spot-vacancies?limit=5",
+        "/api/india/filters",
+        "/api/india/nirf",
+        "/api/ai/status",
+        "/api/ai/quota",
+    ]
+    for path in protected_gets:
+        r = client.get(path)
+        assert r.status_code == 401, f"Expected 401 for unauthenticated GET {path}, got {r.status_code}"
+        assert r.json().get("code") == "login_required"
+
+    protected_posts = [
+        ("/api/predict", {"category": "GOPENS", "percentile": 98.0}),
+        ("/api/compare", {"college_codes": ["6006", "3012"], "category": "GOPENS"}),
+        ("/api/india/predict", {"exam": "JEE_MAIN", "input_mode": "percentile", "percentile": 98.0}),
+        ("/api/ai/chat", {"message": "Tell me about COEP"}),
+    ]
+    for path, body in protected_posts:
+        r = client.post(path, json=body)
+        assert r.status_code == 401, f"Expected 401 for unauthenticated POST {path}, got {r.status_code}"
+        assert r.json().get("code") == "login_required"
+
+    # 3. Forged Bearer token is strictly rejected
+    r_forged = client.get(
+        "/api/colleges?limit=2",
+        headers={"Authorization": "Bearer v1.forged.signature"},
+    )
+    assert r_forged.status_code == 401
+    assert r_forged.json().get("code") == "login_required"
+
+    # 4. Real signed-in active Google user unlocks all features
+    email = f"login-gate-{secrets.token_hex(4)}@example.com"
+    db = AppSessionLocal()
+    uid = None
+    try:
+        u = UserAccount(
+            google_sub=f"sub-{secrets.token_hex(6)}",
+            email=email,
+            full_name="Verified Student",
+            role="student",
+            is_active=True,
+            token_version=1,
+        )
+        db.add(u)
+        db.commit()
+        db.refresh(u)
+        uid = u.id
+    finally:
+        db.close()
+
+    user_tok = issue_user_token(uid, email, role="student", token_version=1)
+    auth_hdr = {"Authorization": f"Bearer {user_tok}"}
+
+    try:
+        assert client.get("/api/filters", headers=auth_hdr).status_code == 200
+        assert client.get("/api/colleges?limit=3", headers=auth_hdr).status_code == 200
+        assert client.get("/api/colleges/6006", headers=auth_hdr).status_code == 200
+        assert client.get("/api/branches", headers=auth_hdr).status_code == 200
+        assert client.get("/api/india/nirf", headers=auth_hdr).status_code == 200
+        assert client.get("/api/ai/status", headers=auth_hdr).status_code == 200
+        assert (
+            client.post(
+                "/api/predict",
+                json={"category": "GOPENS", "percentile": 98.5, "branch": "Computer Engineering"},
+                headers=auth_hdr,
+            ).status_code
+            == 200
+        )
+        r_ai = client.post(
+            "/api/ai/chat",
+            json={"message": "Tell me about COEP Pune"},
+            headers=auth_hdr,
+        )
+        assert r_ai.status_code == 200
+        assert "6006" in r_ai.json()["reply"]
+
+        # 5. Logout revokes token immediately -> subsequent feature calls return 401
+        assert client.post("/api/auth/logout", headers=auth_hdr).status_code == 200
+        assert client.get("/api/colleges?limit=2", headers=auth_hdr).status_code == 401
+        assert client.post("/api/ai/chat", json={"message": "COEP"}, headers=auth_hdr).status_code == 401
+    finally:
+        db = AppSessionLocal()
+        try:
+            db.query(AIChatUsage).filter(AIChatUsage.actor_key == f"user:{email}").delete(
+                synchronize_session=False
+            )
+            if uid is not None:
+                db.query(UserAccount).filter(UserAccount.id == uid).delete(
+                    synchronize_session=False
+                )
+            db.query(RevokedToken).filter(RevokedToken.scope == "user").delete(
+                synchronize_session=False
+            )
             db.commit()
         finally:
             db.close()

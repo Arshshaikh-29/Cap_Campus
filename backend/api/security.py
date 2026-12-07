@@ -628,6 +628,65 @@ _SENSITIVE_MUTATION_PREFIXES = (
 )
 
 
+_PUBLIC_API_EXACT_PATHS = {
+    "/api/health",
+    "/api/auth/config",
+    "/api/auth/google",
+    "/api/auth/logout",
+    "/api/payments/razorpay/webhook",
+}
+_PUBLIC_API_PREFIXES = (
+    "/api/admin/",
+)
+
+
+def is_login_required() -> bool:
+    """Server-wide fail-closed login gate (enabled by default; set CAP_REQUIRE_LOGIN=0 only for legacy tests)."""
+    return os.environ.get("CAP_REQUIRE_LOGIN", "1").strip() != "0"
+
+
+def _is_public_api_path(path: str) -> bool:
+    if not path.startswith("/api/"):
+        return True
+    if path in _PUBLIC_API_EXACT_PATHS:
+        return True
+    return any(path.startswith(prefix) for prefix in _PUBLIC_API_PREFIXES)
+
+
+def verify_authenticated_request(authorization: Optional[str]) -> bool:
+    """
+    Fast fail-closed check that the caller holds a valid, non-revoked, active
+    User Bearer token (or Admin Bearer token). Rejects missing/forged/expired
+    tokens in constant-time before touching the DB.
+    """
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return False
+    raw_tok = authorization[7:].strip()
+    if not raw_tok:
+        return False
+
+    user_payload = verify_user_token(raw_tok)
+    admin_payload = None if user_payload else verify_admin_token(raw_tok)
+    if not user_payload and not admin_payload:
+        return False
+
+    from .database import AppSessionLocal
+    from .models import RevokedToken
+
+    db = AppSessionLocal()
+    try:
+        if admin_payload:
+            jti = admin_payload.get("jti")
+            if jti and db.query(RevokedToken.id).filter(RevokedToken.jti == jti).first() is not None:
+                return False
+            return True
+        return extract_authenticated_user_email(authorization, db) is not None
+    except Exception:
+        return False
+    finally:
+        db.close()
+
+
 def is_trusted_origin(origin: str) -> bool:
     clean = (origin or "").strip().rstrip("/")
     if not clean:
@@ -843,6 +902,23 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 return resp
         else:
             remaining = 999
+
+        # 3b. Strict Login-Required Gate for All Feature API Endpoints
+        if (
+            method != "OPTIONS"
+            and is_login_required()
+            and not _is_public_api_path(path)
+        ):
+            if not verify_authenticated_request(request.headers.get("authorization")):
+                resp = JSONResponse(
+                    status_code=401,
+                    content={
+                        "detail": "Sign in with Google is required to access CAP Compass features.",
+                        "code": "login_required",
+                    },
+                )
+                self._apply_security_headers(resp, path, is_authenticated_req=True)
+                return resp
 
         # 4. Call downstream route
         response = await call_next(request)

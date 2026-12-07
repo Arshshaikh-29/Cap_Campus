@@ -124,3 +124,69 @@ export async function syncProfileToCloud(payload: {
   }
   return null;
 }
+
+let _authInterceptorsInstalled = false;
+
+/**
+ * Installs global Axios request/response interceptors once per browser session:
+ *  - Automatically attaches `Authorization: Bearer <token>` to all CAP Compass API calls
+ *    unless the caller explicitly provided its own Authorization header (e.g. /admin).
+ *  - On 401 from non-admin endpoints, clears stale/revoked sessions cleanly so the
+ *    Sign-In Gate immediately prompts re-authentication.
+ */
+export function installAuthInterceptors(): void {
+  if (typeof window === "undefined" || _authInterceptorsInstalled) return;
+  _authInterceptorsInstalled = true;
+
+  axios.interceptors.request.use((config) => {
+    const url = String(config.url || "");
+    const isApiCall =
+      url.startsWith(API_BASE) || url.startsWith("/api/");
+    if (!isApiCall) return config;
+
+    const session = getStoredAuth();
+    if (!session?.token) return config;
+
+    const headers = config.headers as Record<string, unknown> | undefined;
+    const hasAuth = Boolean(
+      headers &&
+        (headers["Authorization"] ||
+          headers["authorization"] ||
+          (typeof (headers as { get?: (k: string) => unknown }).get === "function" &&
+            (headers as { get: (k: string) => unknown }).get("Authorization")))
+    );
+    if (!hasAuth) {
+      if (config.headers && typeof (config.headers as { set?: (k: string, v: string) => void }).set === "function") {
+        (config.headers as { set: (k: string, v: string) => void }).set(
+          "Authorization",
+          `Bearer ${session.token}`
+        );
+      } else {
+        config.headers = {
+          ...(config.headers as Record<string, string>),
+          Authorization: `Bearer ${session.token}`,
+        } as any;
+      }
+    }
+    return config;
+  });
+
+  axios.interceptors.response.use(
+    (response) => response,
+    (error) => {
+      const status = error?.response?.status;
+      const url = String(error?.config?.url || "");
+      const isApiCall = url.startsWith(API_BASE) || url.startsWith("/api/");
+      const isExcluded =
+        url.includes("/admin/") ||
+        url.includes("/auth/google") ||
+        url.includes("/auth/logout");
+
+      if (status === 401 && isApiCall && !isExcluded && getStoredAuth()?.token) {
+        clearStoredAuth();
+        clearStoredPlan();
+      }
+      return Promise.reject(error);
+    }
+  );
+}

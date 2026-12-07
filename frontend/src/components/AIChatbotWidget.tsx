@@ -69,10 +69,12 @@ export default function AIChatbotWidget() {
   const [loading, setLoading] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [quota, setQuota] = useState<AIQuotaInfo | null>(null);
+  const [isSignedIn, setIsSignedIn] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
   const fetchQuota = () => {
+    if (!getStoredAuth()?.token) return;
     axios
       .get(`${API_BASE}/ai/quota`, { headers: getEntitlementHeaders() })
       .then((res) => {
@@ -91,13 +93,22 @@ export default function AIChatbotWidget() {
 
   useEffect(() => {
     setMessages(loadSavedMessages());
-    fetchQuota();
-    const onPlanOrAuth = () => fetchQuota();
-    window.addEventListener("cap_plan_updated", onPlanOrAuth);
-    window.addEventListener("cap_auth_updated", onPlanOrAuth);
+    const syncAuthAndQuota = () => {
+      const signed = Boolean(getStoredAuth()?.token);
+      setIsSignedIn(signed);
+      if (signed) {
+        fetchQuota();
+      } else {
+        setOpen(false);
+        setQuota(null);
+      }
+    };
+    syncAuthAndQuota();
+    window.addEventListener("cap_plan_updated", syncAuthAndQuota);
+    window.addEventListener("cap_auth_updated", syncAuthAndQuota);
     return () => {
-      window.removeEventListener("cap_plan_updated", onPlanOrAuth);
-      window.removeEventListener("cap_auth_updated", onPlanOrAuth);
+      window.removeEventListener("cap_plan_updated", syncAuthAndQuota);
+      window.removeEventListener("cap_auth_updated", syncAuthAndQuota);
     };
   }, []);
 
@@ -253,7 +264,7 @@ export default function AIChatbotWidget() {
     }
   };
 
-  if (isFullPage) return null;
+  if (isFullPage || !isSignedIn) return null;
 
   return (
     <div className="print:hidden">
