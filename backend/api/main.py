@@ -77,6 +77,7 @@ from .security import (
     verify_user_token,
 )
 from .all_india import router as all_india_router
+from .ai_assistant import router as ai_router
 from .branch_catalog import (
     BRANCH_CATALOG,
     OFFICIAL_CURRICULUM_SOURCES,
@@ -126,6 +127,7 @@ PLAN_CATALOG = {
 }
 
 app.include_router(all_india_router)
+app.include_router(ai_router)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,

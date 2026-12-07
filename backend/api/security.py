@@ -624,6 +624,7 @@ _SENSITIVE_MUTATION_PREFIXES = (
     "/api/payments/razorpay/create-order",
     "/api/payments/razorpay/verify",
     "/api/option-form/save",
+    "/api/ai/",
 )
 
 
@@ -666,6 +667,8 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         ("/api/india/audit-choices", {"POST"}, 30, 60),
         ("/api/india/round-drops", {"POST"}, 30, 60),
         ("/api/india/compare", {"POST"}, 35, 60),
+        ("/api/ai/chat", {"POST"}, 25, 60),
+        ("/api/ai/quota", {"GET"}, 60, 60),
         ("/api/admin/", {"GET", "POST"}, 60, 60),
         ("/api/", {"GET", "POST"}, 180, 60),
     ]
@@ -733,6 +736,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
             or path.startswith("/api/payments")
             or path.startswith("/api/auth")
             or path.startswith("/api/option-form/save")
+            or path.startswith("/api/ai")
         ):
             response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, private"
             response.headers["Pragma"] = "no-cache"

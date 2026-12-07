@@ -115,3 +115,22 @@ class SecurityAuditLog(AppDataBase):
     outcome = Column(String, nullable=False, default="success")  # success | failure | blocked
     details = Column(Text, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc), index=True)
+
+
+class AIChatUsage(AppDataBase):
+    """Server-side daily AI Counsellor token quota ledger per verified user/key/IP."""
+    __tablename__ = "ai_chat_usage"
+
+    id = Column(Integer, primary_key=True, index=True)
+    actor_key = Column(String(160), nullable=False, index=True)
+    usage_date = Column(String(16), nullable=False, index=True)  # YYYY-MM-DD (IST)
+    plan_tier = Column(String(16), nullable=False, default="free")
+    prompt_tokens = Column(Integer, nullable=False, default=0)
+    completion_tokens = Column(Integer, nullable=False, default=0)
+    tokens_used = Column(Integer, nullable=False, default=0)
+    messages_count = Column(Integer, nullable=False, default=0)
+    updated_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
+
+    __table_args__ = (
+        Index("idx_ai_chat_actor_date", "actor_key", "usage_date", unique=True),
+    )

@@ -2247,3 +2247,319 @@ def test_seat_matrix_intake_branches_and_syllabus(monkeypatch):
     ils = client.get("/api/spot-vacancies?mode=ils&city=Mumbai&limit=15").json()
     assert ils["total_matching_courses"] > 20
     assert all(r["ils_seats"] > 0 for r in ils["results"])
+
+
+def test_ai_chatbot_full_website_knowledge(monkeypatch):
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import AIChatUsage
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    try:
+        # 1. Status & Quota endpoint reports complete indexed knowledge base
+        st = client.get("/api/ai/status")
+        assert st.status_code == 200
+        sdata = st.json()
+        assert sdata["status"] == "ready"
+        kb = sdata["knowledge_base"]
+        assert kb["maharashtra_colleges"] >= 390
+        assert kb["maharashtra_cutoff_records"] > 190_000
+        assert kb["josaa_central_institutes"] >= 120
+        assert kb["nirf_2025_rankings"] == 100
+        assert kb["branch_syllabi"] >= 20
+
+        # 2. College details: package, fees, ROI, GPS location, official website, seat matrix & cutoffs
+        r_coep = client.post(
+            "/api/ai/chat",
+            json={"message": "Tell me everything about COEP Pune fees package location and seats"},
+        )
+        assert r_coep.status_code == 200
+        d_coep = r_coep.json()
+        assert d_coep["intent"] == "college_detail"
+        assert "6006" in d_coep["reply"]
+        assert "10.5 LPA" in d_coep["reply"]
+        assert "52.0 LPA" in d_coep["reply"]
+        assert "google.com/maps" in d_coep["reply"]
+        assert "coeptech.ac.in" in d_coep["reply"]
+        assert len(d_coep["cards"]) == 1
+        assert d_coep["cards"][0]["code"] == "6006"
+
+        # 3. Side-by-side college comparison
+        r_cmp = client.post("/api/ai/chat", json={"message": "Compare VJTI vs COEP vs SPIT"})
+        assert r_cmp.status_code == 200
+        d_cmp = r_cmp.json()
+        assert d_cmp["intent"] == "college_compare"
+        assert len(d_cmp["cards"]) == 3
+        assert "13.0 LPA" in d_cmp["reply"]  # SPIT median
+        assert "10.9 LPA" in d_cmp["reply"]  # VJTI median
+
+        # 4. Single-college admission chance verdict
+        r_ch = client.post(
+            "/api/ai/chat",
+            json={"message": "Can I get COEP CS with 99.5 percentile?"},
+        )
+        assert r_ch.status_code == 200
+        assert r_ch.json()["intent"] == "college_chance"
+        assert "99.50%ile" in r_ch.json()["reply"]
+
+        # 5. Live MHT-CET prediction
+        r_pred = client.post(
+            "/api/ai/chat",
+            json={"message": "What colleges can I get at 97.5 percentile OBC in Pune for Computer Engineering?"},
+        )
+        assert r_pred.status_code == 200
+        d_pred = r_pred.json()
+        assert d_pred["intent"] == "mhtcet_predict"
+        assert "GOBCS" in d_pred["reply"]
+        assert "Pune" in d_pred["reply"]
+
+        # 6. All-India IIT/NIT & NIRF Top-100 lookup
+        r_iit = client.post("/api/ai/chat", json={"message": "Tell me about IIT Bombay cutoffs and fees"})
+        assert r_iit.status_code == 200
+        d_iit = r_iit.json()
+        assert d_iit["intent"] == "josaa_institute_detail"
+        assert "Indian Institute of Technology Bombay" in d_iit["reply"]
+        assert "#3" in d_iit["reply"]  # NIRF #3
+
+        r_nirf = client.post("/api/ai/chat", json={"message": "Top 10 NIRF engineering colleges in India"})
+        assert r_nirf.status_code == 200
+        assert r_nirf.json()["intent"] == "nirf_ranking"
+        assert "Indian Institute of Technology Madras" in r_nirf.json()["reply"]
+
+        # 7. Branch & 8-semester syllabus
+        r_br = client.post("/api/ai/chat", json={"message": "Show 8 semester syllabus of VLSI"})
+        assert r_br.status_code == 200
+        assert r_br.json()["intent"] == "branch_syllabus"
+        assert "Sem 1" in r_br.json()["reply"]
+        assert "Sem 8" in r_br.json()["reply"]
+
+        # 8. Scholarships, CAP Documents, State Portals & Platform Pricing
+        r_cap = client.post(
+            "/api/ai/chat",
+            json={"message": "Explain Girls 100% fee waiver, TFWS & CAP documents for OBC"},
+        )
+        assert r_cap.status_code == 200
+        assert r_cap.json()["intent"] == "cap_guide"
+        assert "MahaDBT" in r_cap.json()["reply"]
+        assert "Non-Creamy Layer" in r_cap.json()["reply"]
+
+        r_pr = client.post("/api/ai/chat", json={"message": "What is CAP Compass pricing and Pro Pass?"})
+        assert r_pr.status_code == 200
+        assert r_pr.json()["intent"] == "pricing_platform"
+        assert "199" in r_pr.json()["reply"]
+        assert "499" in r_pr.json()["reply"]
+
+        # 9. Page-context pronoun resolution (viewing PICT /college/6271)
+        r_ctx = client.post(
+            "/api/ai/chat",
+            json={
+                "message": "What is its location and highest package?",
+                "context": {"current_page": "/college/6271", "college_code": "6271"},
+            },
+        )
+        assert r_ctx.status_code == 200
+        assert r_ctx.json()["intent"] == "college_detail"
+        assert "6271" in r_ctx.json()["reply"]
+        assert "35.5 LPA" in r_ctx.json()["reply"]
+
+        # 10. Multi-turn conversation history pronoun resolution
+        r_hist = client.post(
+            "/api/ai/chat",
+            json={
+                "message": "What is its location and fees?",
+                "history": [
+                    {"role": "user", "content": "Tell me about Walchand Sangli"},
+                    {"role": "assistant", "content": "Walchand College of Engineering, Sangli (DTE 6007)..."},
+                ],
+            },
+        )
+        assert r_hist.status_code == 200
+        assert "6007" in r_hist.json()["reply"]
+        assert "Sangli" in r_hist.json()["reply"]
+
+        # 11. Empty/HTML-only sanitized prompt rejected cleanly
+        r_bad = client.post("/api/ai/chat", json={"message": "<script></script>"})
+        assert r_bad.status_code == 400
+    finally:
+        db = AppSessionLocal()
+        try:
+            db.query(AIChatUsage).filter(AIChatUsage.actor_key == "ip:testclient").delete(
+                synchronize_session=False
+            )
+            db.commit()
+        finally:
+            db.close()
+
+
+def test_ai_chatbot_pro_vs_free_token_limits(monkeypatch):
+    import secrets
+    from backend.api.ai_assistant import DAILY_QUOTAS, _today_ist
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import AIChatUsage, PaymentOrder
+    from backend.api.security import issue_entitlement_token
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+    monkeypatch.setenv("CAP_ENFORCE_AI_QUOTA", "1")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    pro_key = f"CAP-TEST-PRO-{secrets.token_hex(4).upper()}"
+    vip_key = f"CAP-TEST-VIP-{secrets.token_hex(4).upper()}"
+    db = AppSessionLocal()
+    pro_id = None
+    vip_id = None
+    try:
+        # Clean any prior testclient usage row
+        db.query(AIChatUsage).filter(
+            AIChatUsage.actor_key.in_(["ip:testclient", f"key:{pro_key}", f"key:{vip_key}"])
+        ).delete(synchronize_session=False)
+        o_pro = PaymentOrder(
+            access_key=pro_key,
+            full_name="Pro Test Student",
+            phone="9876543210",
+            email=None,
+            plan="pro",
+            amount_inr=199,
+            utr_number=f"UTRPRO{secrets.token_hex(4)}",
+            status="approved",
+        )
+        o_vip = PaymentOrder(
+            access_key=vip_key,
+            full_name="VIP Test Student",
+            phone="9876543211",
+            email=None,
+            plan="vip",
+            amount_inr=499,
+            utr_number=f"UTRVIP{secrets.token_hex(4)}",
+            status="approved",
+        )
+        db.add_all([o_pro, o_vip])
+        db.commit()
+        pro_id = o_pro.id
+        vip_id = o_vip.id
+    finally:
+        db.close()
+
+    pro_tok = issue_entitlement_token(pro_key, "pro")
+    vip_tok = issue_entitlement_token(vip_key, "vip")
+
+    try:
+        # 1. Free (Non-Pro) quota check
+        q_free = client.get("/api/ai/quota").json()["quota"]
+        assert q_free["tier"] == "free"
+        assert q_free["is_pro"] is False
+        assert q_free["tokens_limit"] == DAILY_QUOTAS["free"]["tokens"] == 3_000
+        assert q_free["max_input_chars"] == 400
+        assert q_free["tokens_limit"] < DAILY_QUOTAS["pro"]["tokens"]
+
+        # 2. Forged entitlement token CANNOT elevate to Pro
+        q_forged = client.get(
+            "/api/ai/quota",
+            headers={"X-Entitlement-Token": "v1.forged.signature"},
+        ).json()["quota"]
+        assert q_forged["tier"] == "free"
+        assert q_forged["is_pro"] is False
+        assert q_forged["tokens_limit"] == 3_000
+
+        # 3. Verified Pro & VIP users receive much larger token budgets
+        q_pro = client.get(
+            "/api/ai/quota", headers={"X-Entitlement-Token": pro_tok}
+        ).json()["quota"]
+        assert q_pro["tier"] == "pro"
+        assert q_pro["is_pro"] is True
+        assert q_pro["tokens_limit"] == 75_000
+        assert q_pro["max_input_chars"] == 1500
+        assert q_pro["tokens_limit"] >= q_free["tokens_limit"] * 20
+
+        q_vip = client.get(
+            "/api/ai/quota", headers={"X-Entitlement-Token": vip_tok}
+        ).json()["quota"]
+        assert q_vip["tier"] == "vip"
+        assert q_vip["is_pro"] is True
+        assert q_vip["tokens_limit"] == 200_000
+
+        # 4. Prompt length cap: 500 chars blocked on Free, allowed on Pro
+        long_prompt = "Tell me about COEP Pune fees package location " + ("details " * 60)
+        assert 450 < len(long_prompt) < 1400
+        r_free_long = client.post("/api/ai/chat", json={"message": long_prompt})
+        assert r_free_long.status_code == 400
+        assert "400 characters" in r_free_long.json()["detail"]
+
+        r_pro_long = client.post(
+            "/api/ai/chat",
+            json={"message": long_prompt},
+            headers={"X-Entitlement-Token": pro_tok},
+        )
+        assert r_pro_long.status_code == 200
+        assert r_pro_long.json()["is_pro"] is True
+        assert r_pro_long.json()["quota"]["tokens_used"] > 0
+        assert r_pro_long.json()["quota"]["tokens_remaining"] > 70_000
+
+        # 5. Exhaust Free user's 3,000 daily token budget -> hard 429 with upgrade CTA
+        db = AppSessionLocal()
+        try:
+            db.add(
+                AIChatUsage(
+                    actor_key="ip:testclient",
+                    usage_date=_today_ist(),
+                    plan_tier="free",
+                    prompt_tokens=1000,
+                    completion_tokens=2000,
+                    tokens_used=3_000,
+                    messages_count=4,
+                )
+            )
+            db.commit()
+        finally:
+            db.close()
+
+        r_blocked = client.post("/api/ai/chat", json={"message": "Tell me about VJTI"})
+        assert r_blocked.status_code == 429
+        bdata = r_blocked.json()
+        assert bdata["code"] == "ai_token_limit_reached"
+        assert bdata["is_pro"] is False
+        assert bdata["upgrade_recommended"] is True
+        assert bdata["quota"]["tokens_remaining"] == 0
+        assert "75,000" in bdata["detail"]
+
+        # 6. Meanwhile Pro user with 3,000+ tokens already used STILL chats freely!
+        db = AppSessionLocal()
+        try:
+            pro_row = (
+                db.query(AIChatUsage)
+                .filter(AIChatUsage.actor_key == f"key:{pro_key}")
+                .first()
+            )
+            assert pro_row is not None
+            pro_row.tokens_used = 5_000
+            db.commit()
+        finally:
+            db.close()
+
+        r_pro_ok = client.post(
+            "/api/ai/chat",
+            json={"message": "Tell me about VJTI"},
+            headers={"X-Entitlement-Token": pro_tok},
+        )
+        assert r_pro_ok.status_code == 200
+        assert r_pro_ok.json()["quota"]["tokens_used"] > 5_000
+        assert r_pro_ok.json()["quota"]["tokens_remaining"] > 65_000
+    finally:
+        db = AppSessionLocal()
+        try:
+            db.query(AIChatUsage).filter(
+                AIChatUsage.actor_key.in_(["ip:testclient", f"key:{pro_key}", f"key:{vip_key}"])
+            ).delete(synchronize_session=False)
+            ids = [i for i in (pro_id, vip_id) if i is not None]
+            if ids:
+                db.query(PaymentOrder).filter(PaymentOrder.id.in_(ids)).delete(
+                    synchronize_session=False
+                )
+            db.commit()
+        finally:
+            db.close()
+

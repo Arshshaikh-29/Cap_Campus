@@ -33,6 +33,7 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
     validity: "Always Free",
     features: [
       "Top 12 All-India JoSAA (IIT/NIT/IIIT) & MHT-CET Predictions",
+      "CAP Compass AI Counsellor — Starter Budget (3,000 tokens/day • 8 msgs)",
       "Official MoE NIRF 2025 Top-100 Explorer & Submitted PDFs",
       "All 28 States & UTs Official Engineering Counselling Directory",
       "Preview Top 10 JoSAA & CAP Option Form Preferences",
@@ -48,6 +49,7 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
     validity: "One-time • Full 2026 All-India & State season",
     features: [
       "Unlimited All-India JoSAA/CSAB (IIT/NIT/IIIT) + MHT-CET Predictions",
+      "AI Counsellor Pro — 75,000 tokens/day (25× larger) & 1,500-char prompts",
       "60-Choice JoSAA & CAP Option Form + Mistake Auditor & TFWS Codes",
       "Multi-Quota Seat Unlocker (50% NIT Home-State, 20% Female, 70% HU, TFWS)",
       "Full Betterment & Spot-Round Drop Radar + MoE/MahaDBT Fee Waivers",
@@ -64,6 +66,7 @@ export const PLAN_DEFINITIONS: Record<PlanTier, PlanDefinition> = {
     validity: "One-time • Full Season + Dedicated WhatsApp Support",
     features: [
       "Everything included in CAP Pro Pass (Option Form, Betterment Radar & ROI Finder)",
+      "AI Counsellor VIP — 200,000 tokens/day (66× Free) & 400 daily messages",
       "Personal 1-on-1 Option Form Audit by CAP Counselling Experts",
       "Direct WhatsApp & Call Priority Support (Rounds 1–3)",
       "Spot Round (ACAP) & Institute-Level Seat (ILS) Strategy Plan",

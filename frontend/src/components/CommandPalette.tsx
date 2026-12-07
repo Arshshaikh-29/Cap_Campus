@@ -10,6 +10,7 @@ import {
   BarChart3,
   BookOpen,
   BookOpenCheck,
+  Bot,
   Building2,
   Calculator,
   Compass,
@@ -40,6 +41,14 @@ interface QuickItem {
 }
 
 const STATIC_COMMANDS: QuickItem[] = [
+  {
+    id: "ai-chat",
+    label: "CAP Compass AI Counsellor (Ask Anything)",
+    sublabel: "Ask about any college's packages, fees, GPS location, cutoffs, JoSAA/NIRF & syllabus",
+    href: "/ai-chat",
+    badge: "AI",
+    icon: Bot,
+  },
   {
     id: "all-india",
     label: "All-India JoSAA, CSAB & NIRF Top-100 Hub",

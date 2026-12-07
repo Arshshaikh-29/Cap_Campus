@@ -12,6 +12,7 @@ import {
   Bookmark,
   BookOpen,
   BookOpenCheck,
+  Bot,
   Building2,
   Calculator,
   CheckCircle2,
@@ -44,6 +45,7 @@ import {
 import BrandLogo from "@/components/BrandLogo";
 import UpgradeModal from "@/components/UpgradeModal";
 import CommandPalette from "@/components/CommandPalette";
+import AIChatbotWidget from "@/components/AIChatbotWidget";
 import { showToast } from "@/components/ui/ToastProvider";
 import {
   PlanSession,
@@ -116,6 +118,14 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Admission Tools",
     items: [
+      {
+        href: "/ai-chat",
+        label: "AI Counsellor",
+        desc: "Ask packages, fees, cutoffs & maps",
+        badge: "AI",
+        icon: Bot,
+        match: (p) => p.startsWith("/ai-chat"),
+      },
       {
         href: "/all-india",
         label: "All-India (JoSAA)",
@@ -249,6 +259,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 
 function getBreadcrumbLabel(pathname: string): { section: string; page: string } {
   if (!pathname || pathname === "/") return { section: "Admission Tools", page: "MHT-CET Predictor" };
+  if (pathname.startsWith("/ai-chat")) return { section: "Admission Tools", page: "CAP Compass AI Counsellor" };
   if (pathname.startsWith("/all-india")) return { section: "All-India Engineering", page: "JoSAA, CSAB, NIRF & 28 States" };
   if (pathname.startsWith("/option-form")) return { section: "Admission Tools", page: "Option Form & Auditor" };
   if (pathname.startsWith("/quota-optimizer")) return { section: "Admission Tools", page: "Multi-Quota & TFWS Unlocker" };
@@ -484,6 +495,7 @@ export default function NavigationShell({
   }, [mobileOpen, modalType]);
 
   const tabletQuickLinks = [
+    { href: "/ai-chat", label: "AI Chat", match: (p: string) => p.startsWith("/ai-chat") },
     { href: "/all-india", label: "All-India", match: (p: string) => p.startsWith("/all-india") },
     { href: "/", label: "MHT-CET", match: (p: string) => p === "/" },
     { href: "/branches", label: "Branches & Syllabus", match: (p: string) => p.startsWith("/branches") },
@@ -1433,6 +1445,7 @@ export default function NavigationShell({
         reason={upgradeReason}
       />
       <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />
+      <AIChatbotWidget />
     </div>
   );
 }
