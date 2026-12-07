@@ -78,6 +78,7 @@ from .security import (
 )
 from .all_india import router as all_india_router
 from .ai_assistant import router as ai_router
+from .mailer import get_email_delivery_status, send_account_status_email
 from .branch_catalog import (
     BRANCH_CATALOG,
     OFFICIAL_CURRICULUM_SOURCES,
@@ -3054,6 +3055,8 @@ class EntitlementVerifyRequest(BaseModel):
 class AdminRoleUpdateRequest(BaseModel):
     role: str = Field(..., max_length=24)  # student | counsellor | admin | super_admin
     is_active: Optional[bool] = Field(default=None)
+    reason: Optional[str] = Field(default=None, max_length=400)
+    send_email: bool = Field(default=True)
 
 
 class ExportAuditRequest(BaseModel):
@@ -4051,6 +4054,7 @@ def admin_overview(
     return {
         "gpay_number": GPAY_NUMBER,
         "database": get_storage_info(),
+        "email_notifications": get_email_delivery_status(),
         "actor": {
             "identity": admin_ctx.get("actor"),
             "role": admin_ctx.get("role"),
@@ -4286,16 +4290,48 @@ def admin_update_user_role(
     db.commit()
     db.refresh(user)
 
+    just_suspended = old_active and not bool(user.is_active)
+    just_reactivated = (not old_active) and bool(user.is_active)
+    email_notification = None
+    if req.send_email and (just_suspended or just_reactivated):
+        email_notification = send_account_status_email(
+            recipient_email=user.email,
+            full_name=user.full_name,
+            is_suspended=just_suspended,
+            reason=req.reason if just_suspended else None,
+        )
+
+    event_type = (
+        "user_account_suspended"
+        if just_suspended
+        else "user_account_reactivated"
+        if just_reactivated
+        else "rbac_role_changed"
+    )
+    email_audit = (
+        f"; email={email_notification.get('provider')}:{'sent' if email_notification.get('sent') else 'not_sent'}"
+        if email_notification
+        else ""
+    )
+    reason_audit = (
+        f"; reason={sanitize_text(req.reason, max_len=120)}"
+        if just_suspended and req.reason
+        else ""
+    )
+
     log_security_event(
         db,
-        event_type="rbac_role_changed",
+        event_type=event_type,
         outcome="success",
         severity="critical",
         actor_identity=admin_ctx.get("actor"),
         actor_role=admin_ctx.get("role"),
         target_resource=user.email,
         request=request,
-        details=f"role: {old_role}->{user.role}; active: {old_active}->{user.is_active}; tv={user.token_version}",
+        details=(
+            f"role: {old_role}->{user.role}; active: {old_active}->{user.is_active}; "
+            f"tv={user.token_version}{email_audit}{reason_audit}"
+        ),
     )
     return {
         "id": user.id,
@@ -4303,6 +4339,7 @@ def admin_update_user_role(
         "role": user.role,
         "is_active": bool(user.is_active),
         "token_version": user.token_version,
+        "email_notification": email_notification,
     }
 
 

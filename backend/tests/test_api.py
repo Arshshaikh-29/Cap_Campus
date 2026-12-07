@@ -2694,3 +2694,221 @@ def test_login_required_for_all_features(monkeypatch):
         finally:
             db.close()
 
+
+def test_admin_suspend_and_reactivate_sends_gmail_notification(monkeypatch):
+    import json
+    import secrets
+    import smtplib
+    from backend.api import mailer
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import SecurityAuditLog, UserAccount
+    from backend.api.security import issue_user_token
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+    monkeypatch.delenv("BREVO_API_KEY", raising=False)
+    monkeypatch.delenv("BREVO_SENDER_EMAIL", raising=False)
+    monkeypatch.delenv("RESEND_API_KEY", raising=False)
+    monkeypatch.delenv("RESEND_FROM_EMAIL", raising=False)
+    monkeypatch.delenv("SMTP_USER", raising=False)
+    monkeypatch.delenv("SMTP_PASSWORD", raising=False)
+
+    tag = secrets.token_hex(4)
+    super_email = f"super.owner.{tag}@gmail.com"
+    student_email = f"student.target.{tag}@gmail.com"
+
+    db = AppSessionLocal()
+    sup_id = None
+    stu_id = None
+    try:
+        sup = UserAccount(
+            google_sub=f"sub-sup-mail-{tag}",
+            email=super_email,
+            full_name="Platform Super Admin",
+            role="super_admin",
+            is_active=True,
+            token_version=1,
+        )
+        stu = UserAccount(
+            google_sub=f"sub-stu-mail-{tag}",
+            email=student_email,
+            full_name="Rohan Deshmukh",
+            role="student",
+            is_active=True,
+            token_version=1,
+        )
+        db.add_all([sup, stu])
+        db.commit()
+        db.refresh(sup)
+        db.refresh(stu)
+        sup_id = sup.id
+        stu_id = stu.id
+    finally:
+        db.close()
+
+    sup_tok = issue_user_token(sup_id, super_email, role="super_admin", token_version=1)
+    hdrs = {"Authorization": f"Bearer {sup_tok}"}
+
+    sent_smtp_messages = []
+
+    class _FakeSMTPSSL:
+        def __init__(self, host, port, timeout=10, context=None):
+            self.host = host
+            self.port = port
+            self.logged_in = None
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def login(self, user, password):
+            self.logged_in = (user, password)
+
+        def send_message(self, msg):
+            sent_smtp_messages.append((self.host, self.port, self.logged_in, msg))
+
+    try:
+        # 1. Gmail SMTP auto-send on account suspension
+        fake_app_pw = "abcd efgh ijkl mnop"
+        monkeypatch.setenv("GMAIL_SENDER_EMAIL", "capcompass.alerts@gmail.com")
+        monkeypatch.setenv("GMAIL_APP_PASSWORD", fake_app_pw)
+        monkeypatch.setattr(smtplib, "SMTP_SSL", _FakeSMTPSSL)
+
+        ov = client.get("/api/admin/overview", headers=hdrs)
+        assert ov.status_code == 200
+        assert ov.json()["email_notifications"]["configured"] is True
+        assert ov.json()["email_notifications"]["provider"] == "gmail_smtp"
+
+        res_susp = client.post(
+            f"/api/admin/users/{stu_id}/role",
+            headers=hdrs,
+            json={
+                "role": "student",
+                "is_active": False,
+                "reason": "Sharing Pro Pass access key across multiple accounts",
+            },
+        )
+        assert res_susp.status_code == 200
+        sdata = res_susp.json()
+        assert sdata["is_active"] is False
+        assert sdata["email_notification"] is not None
+        assert sdata["email_notification"]["sent"] is True
+        assert sdata["email_notification"]["provider"] == "gmail_smtp"
+        assert sdata["email_notification"]["recipient"] == student_email
+        assert "abcd" not in json.dumps(sdata)
+
+        assert len(sent_smtp_messages) == 1
+        host, port, creds, msg = sent_smtp_messages[0]
+        assert host == "smtp.gmail.com" and port == 465
+        assert creds == ("capcompass.alerts@gmail.com", "abcdefghijklmnop")
+        assert msg["To"] == student_email
+        assert msg["Subject"] == "CAP Compass — Notice of Account Suspension"
+        body_dump = msg.as_string()
+        assert "Rohan Deshmukh" in body_dump
+        assert "Sharing Pro Pass access key across multiple accounts" in body_dump
+
+        # 2. Reactivating the suspended user automatically sends a reactivation Gmail
+        res_react = client.post(
+            f"/api/admin/users/{stu_id}/role",
+            headers=hdrs,
+            json={"role": "student", "is_active": True},
+        )
+        assert res_react.status_code == 200
+        rdata = res_react.json()
+        assert rdata["is_active"] is True
+        assert rdata["email_notification"]["sent"] is True
+        assert len(sent_smtp_messages) == 2
+        assert (
+            sent_smtp_messages[1][3]["Subject"]
+            == "CAP Compass — Your Account Has Been Reactivated"
+        )
+
+        # 3. Changing role without changing active status does NOT send a spurious suspension email
+        res_role_only = client.post(
+            f"/api/admin/users/{stu_id}/role",
+            headers=hdrs,
+            json={"role": "counsellor", "is_active": True},
+        )
+        assert res_role_only.status_code == 200
+        assert res_role_only.json()["email_notification"] is None
+        assert len(sent_smtp_messages) == 2
+
+        # 4. Brevo HTTPS API path (Render Free Tier port-443 compatible)
+        brevo_calls = []
+
+        class _FakeHTTPResp:
+            status = 201
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc, tb):
+                return False
+
+        def _fake_urlopen(req, timeout=10):
+            brevo_calls.append(
+                (req.full_url, json.loads(req.data.decode("utf-8")), dict(req.header_items()))
+            )
+            return _FakeHTTPResp()
+
+        monkeypatch.setenv("BREVO_API_KEY", "xkeysib-test-key")
+        monkeypatch.setenv("BREVO_SENDER_EMAIL", "capcompass.alerts@gmail.com")
+        monkeypatch.setattr(mailer.urllib.request, "urlopen", _fake_urlopen)
+
+        res_brevo = client.post(
+            f"/api/admin/users/{stu_id}/role",
+            headers=hdrs,
+            json={"role": "student", "is_active": False, "reason": "Policy violation"},
+        )
+        assert res_brevo.status_code == 200
+        assert res_brevo.json()["email_notification"]["sent"] is True
+        assert res_brevo.json()["email_notification"]["provider"] == "brevo_api"
+        assert len(brevo_calls) == 1
+        assert brevo_calls[0][0] == "https://api.brevo.com/v3/smtp/email"
+        assert brevo_calls[0][1]["to"][0]["email"] == student_email
+
+        # 5. Unconfigured fallback + XSS scrubbing: suspension still succeeds & returns 1-click Gmail Web URL
+        monkeypatch.delenv("BREVO_API_KEY", raising=False)
+        monkeypatch.delenv("BREVO_SENDER_EMAIL", raising=False)
+        monkeypatch.delenv("GMAIL_SENDER_EMAIL", raising=False)
+        monkeypatch.delenv("GMAIL_APP_PASSWORD", raising=False)
+
+        # Reactivate first without email
+        client.post(
+            f"/api/admin/users/{stu_id}/role",
+            headers=hdrs,
+            json={"role": "student", "is_active": True, "send_email": False},
+        )
+        res_unconf = client.post(
+            f"/api/admin/users/{stu_id}/role",
+            headers=hdrs,
+            json={
+                "role": "student",
+                "is_active": False,
+                "reason": "<script>alert(1)</script>Repeated abuse",
+            },
+        )
+        assert res_unconf.status_code == 200
+        udata = res_unconf.json()
+        assert udata["is_active"] is False
+        assert udata["email_notification"]["sent"] is False
+        assert udata["email_notification"]["provider"] == "unconfigured"
+        assert "https://mail.google.com/mail/?view=cm&fs=1" in udata["email_notification"]["gmail_compose_url"]
+        assert "<script>" not in udata["email_notification"]["gmail_compose_url"].lower()
+    finally:
+        db = AppSessionLocal()
+        try:
+            db.query(SecurityAuditLog).filter(
+                SecurityAuditLog.target_resource == student_email
+            ).delete(synchronize_session=False)
+            ids = [i for i in (sup_id, stu_id) if i is not None]
+            if ids:
+                db.query(UserAccount).filter(UserAccount.id.in_(ids)).delete(
+                    synchronize_session=False
+                )
+            db.commit()
+        finally:
+            db.close()
+
+

@@ -37,6 +37,8 @@ import {
   ChevronLeft,
   ChevronRight,
   FileText,
+  Mail,
+  ExternalLink,
 } from "lucide-react";
 import BrandLogo from "@/components/BrandLogo";
 import {
@@ -85,6 +87,20 @@ export default function AdminRevenuePage() {
     onConfirm: () => Promise<void>;
   } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
+
+  // Suspension modal with Gmail notification controls
+  const [suspendModal, setSuspendModal] = useState<{
+    user: any;
+    role: string;
+  } | null>(null);
+  const [suspendReason, setSuspendReason] = useState("");
+  const [suspendSendEmail, setSuspendSendEmail] = useState(true);
+  const [pendingGmailNotice, setPendingGmailNotice] = useState<{
+    recipient: string;
+    subject: string;
+    gmail_compose_url: string;
+    message: string;
+  } | null>(null);
 
   // Direct manual key generator
   const [genName, setGenName] = useState("");
@@ -285,21 +301,54 @@ export default function AdminRevenuePage() {
   const executeUserRoleUpdate = async (
     userId: number,
     role: string,
-    isActive: boolean
+    isActive: boolean,
+    reason?: string,
+    sendEmail: boolean = true
   ) => {
     if (!adminToken) return;
     setRoleBusyId(userId);
     try {
-      await axios.post(
+      const res = await axios.post(
         `${API_BASE}/admin/users/${userId}/role`,
-        { role, is_active: isActive },
+        {
+          role,
+          is_active: isActive,
+          reason: reason?.trim() || undefined,
+          send_email: sendEmail,
+        },
         { headers: authHeaders(adminToken) }
       );
-      showToast(
-        "User permissions updated",
-        "success",
-        `Role set to ${role} (${isActive ? "Active" : "Suspended"}). Old tokens invalidated.`
-      );
+      const emailInfo = res.data?.email_notification;
+      if (emailInfo?.sent) {
+        setPendingGmailNotice((prev) =>
+          prev?.recipient === emailInfo.recipient ? null : prev
+        );
+        showToast(
+          isActive ? "Account reactivated & Gmail sent" : "Account suspended & Gmail sent",
+          "success",
+          `Official notice delivered to ${emailInfo.recipient}.`
+        );
+      } else if (emailInfo && !emailInfo.sent && emailInfo.gmail_compose_url) {
+        setPendingGmailNotice({
+          recipient: emailInfo.recipient,
+          subject: emailInfo.subject || "CAP Compass Account Notice",
+          gmail_compose_url: emailInfo.gmail_compose_url,
+          message:
+            emailInfo.message ||
+            "Click 'Send Notice in Gmail' to email the user directly.",
+        });
+        showToast(
+          isActive ? "Account reactivated" : "Account suspended",
+          "info",
+          `Sessions revoked. Click 'Send Notice in Gmail' to email ${emailInfo.recipient}.`
+        );
+      } else {
+        showToast(
+          "User permissions updated",
+          "success",
+          `Role set to ${role} (${isActive ? "Active" : "Suspended"}). Old tokens invalidated.`
+        );
+      }
       await fetchOverview(adminToken);
     } catch (err: any) {
       if (!handleAuthError(err)) {
@@ -320,19 +369,12 @@ export default function AdminRevenuePage() {
     isActive: boolean
   ) => {
     if (!isActive && user.is_active !== false) {
-      setConfirmState({
-        open: true,
-        title: `Suspend ${user.full_name}?`,
-        description: `Suspending ${user.email} immediately revokes all active sessions and blocks sign-in until reactivated.`,
-        confirmLabel: "Suspend Account",
-        tone: "danger",
-        onConfirm: async () => {
-          await executeUserRoleUpdate(user.id, role, false);
-        },
-      });
+      setSuspendReason("");
+      setSuspendSendEmail(true);
+      setSuspendModal({ user, role });
       return;
     }
-    executeUserRoleUpdate(user.id, role, isActive);
+    executeUserRoleUpdate(user.id, role, isActive, undefined, true);
   };
 
   const handleGenerateKey = async (e: React.FormEvent) => {
@@ -1205,6 +1247,60 @@ export default function AdminRevenuePage() {
               {/* TAB 3: USERS & RBAC */}
               {tab === "users" && (
                 <>
+                  {/* Gmail Notification Status & 1-Click Fallback Banner */}
+                  <div className="px-4 py-2.5 bg-[#F8FAFC] border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div className="flex items-center gap-2 text-[#475569]">
+                      <Mail size={14} className="text-[#4F46E5] shrink-0" />
+                      <span>
+                        Suspension &amp; Reactivation Gmail Notices:
+                      </span>
+                      {overview?.email_notifications?.configured ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold text-[11px]">
+                          <CheckCircle2 size={11} />
+                          Auto-Delivery Active ({overview.email_notifications.sender_email || overview.email_notifications.provider})
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                          1-Click Gmail Compose Ready (set GMAIL_APP_PASSWORD or BREVO_API_KEY for auto-send)
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  {pendingGmailNotice && (
+                    <div className="mx-4 my-3 p-3.5 rounded-xl bg-[#EEF2FF] border border-[#C7D2FE] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-bold text-[#172554] flex items-center gap-1.5">
+                          <Mail size={14} className="text-[#4F46E5]" />
+                          Ready to Notify {pendingGmailNotice.recipient}
+                        </div>
+                        <p className="text-[11px] text-[#475569]">
+                          {pendingGmailNotice.message}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={pendingGmailNotice.gmail_compose_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => setPendingGmailNotice(null)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#4F46E5] hover:bg-[#4338CA] text-white text-xs font-bold shadow-sm transition-colors"
+                        >
+                          <Mail size={13} />
+                          Send Notice in Gmail
+                          <ExternalLink size={12} />
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setPendingGmailNotice(null)}
+                          className="px-2.5 py-1.5 rounded-lg bg-white border border-[#CBD5E1] text-[11px] font-semibold text-[#64748B] hover:text-[#172554] cursor-pointer"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="md:hidden divide-y divide-[#E2E8F0]">
                     {pagedRows.map((u: any) => (
                       <div key={u.id} className="p-4 space-y-2.5 text-xs">
@@ -1502,6 +1598,136 @@ export default function AdminRevenuePage() {
           )}
         </Card>
       </div>
+
+      {/* Suspension Modal with Reason & Gmail Delivery */}
+      {suspendModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/60 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="suspend-modal-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden">
+            <div className="px-5 py-4 bg-[#FEF2F2] border-b border-[#FECACA] flex items-start gap-3">
+              <div className="w-9 h-9 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
+                <ShieldAlert size={18} />
+              </div>
+              <div className="min-w-0">
+                <h3
+                  id="suspend-modal-title"
+                  className="text-base font-extrabold text-[#172554]"
+                >
+                  Suspend {suspendModal.user.full_name}?
+                </h3>
+                <div className="mt-0.5 flex items-center gap-1.5 text-xs font-mono text-red-700 truncate">
+                  <Mail size={12} className="shrink-0" />
+                  <span className="truncate">{suspendModal.user.email}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-[#475569] leading-relaxed">
+                Suspending this account immediately revokes all active login
+                sessions across mobile, tablet, and desktop devices and blocks
+                sign-in until reactivated.
+              </p>
+
+              <div>
+                <label
+                  htmlFor="suspend-reason-input"
+                  className="block text-xs font-bold text-[#172554] mb-1.5"
+                >
+                  Suspension Reason{" "}
+                  <span className="font-normal text-[#64748B]">
+                    (included in the Gmail message)
+                  </span>
+                </label>
+                <textarea
+                  id="suspend-reason-input"
+                  rows={3}
+                  maxLength={350}
+                  value={suspendReason}
+                  onChange={(e) => setSuspendReason(e.target.value)}
+                  placeholder="e.g., Sharing Pro Pass access key across multiple devices or Terms of Service violation..."
+                  className="w-full rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs text-[#172554] placeholder:text-[#94A3B8] focus:outline-none focus:ring-2 focus:ring-[#4F46E5] focus:border-transparent resize-none"
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {[
+                    "Unauthorized sharing of Pro Pass access key",
+                    "Terms of Service / Fair-Use policy violation",
+                    "Suspicious automated scraping or abuse",
+                  ].map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => setSuspendReason(preset)}
+                      className="px-2 py-0.5 rounded-md bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[10px] font-semibold text-[#475569] transition-colors cursor-pointer"
+                    >
+                      + {preset}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="flex items-start gap-2.5 p-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={suspendSendEmail}
+                  onChange={(e) => setSuspendSendEmail(e.target.checked)}
+                  className="mt-0.5 rounded border-[#CBD5E1] text-[#4F46E5] focus:ring-[#4F46E5]"
+                />
+                <div className="text-xs">
+                  <div className="font-bold text-[#172554] flex items-center gap-1.5">
+                    <Mail size={13} className="text-[#4F46E5]" />
+                    Send suspension notice to user&apos;s Gmail
+                  </div>
+                  <div className="text-[11px] text-[#64748B] mt-0.5">
+                    Emails an official CAP Compass notice to{" "}
+                    <span className="font-mono text-[#334155]">
+                      {suspendModal.user.email}
+                    </span>{" "}
+                    with the reason and support appeal link.
+                  </div>
+                </div>
+              </label>
+            </div>
+
+            <div className="px-5 py-3.5 bg-[#F8FAFC] border-t border-[#E2E8F0] flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                disabled={roleBusyId === suspendModal.user.id}
+                onClick={() => setSuspendModal(null)}
+                className="px-3.5 py-2 rounded-xl border border-[#CBD5E1] bg-white text-xs font-bold text-[#475569] hover:bg-[#F1F5F9] disabled:opacity-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={roleBusyId === suspendModal.user.id}
+                onClick={async () => {
+                  const target = suspendModal;
+                  await executeUserRoleUpdate(
+                    target.user.id,
+                    target.role,
+                    false,
+                    suspendReason,
+                    suspendSendEmail
+                  );
+                  setSuspendModal(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold shadow-sm disabled:opacity-50 cursor-pointer"
+              >
+                {roleBusyId === suspendModal.user.id
+                  ? "Suspending..."
+                  : suspendSendEmail
+                  ? "Suspend & Email User"
+                  : "Suspend Account"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Confirmation Dialog */}
       <ConfirmDialog
