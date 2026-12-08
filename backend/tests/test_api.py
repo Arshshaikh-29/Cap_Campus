@@ -3130,4 +3130,135 @@ def test_pro_strategy_command_center_usp_engines(monkeypatch):
             db.close()
 
 
+def test_ai_enhanced_accuracy_data_and_caching(monkeypatch):
+    from backend.api.ai_assistant import _BUNDLE_CACHE
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import AIChatUsage
+
+    monkeypatch.setenv("CAP_REQUIRE_LOGIN", "0")
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+    monkeypatch.setenv("CAP_ENFORCE_AI_QUOTA", "0")
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+
+    try:
+        # 1. Expanded KB telemetry (recruiters + 2026-27 statewide seats & ACAP totals)
+        st = client.get("/api/ai/status")
+        assert st.status_code == 200
+        kb = st.json()["knowledge_base"]
+        assert kb["verified_recruiters_indexed"] >= 30
+        assert kb["seat_matrix_total_intake_2026"] >= 180_000
+        assert kb["seat_matrix_total_acap_2026"] >= 35_000
+
+        # 2. Typo-tolerant fuzzy alias recovery ("coepp", "walchnd") + grounding telemetry
+        r_typo = client.post("/api/ai/chat", json={"message": "Compare coepp vs walchnd"})
+        assert r_typo.status_code == 200
+        td = r_typo.json()
+        assert td["intent"] == "college_compare"
+        assert "6006" in td["reply"] and "6007" in td["reply"]
+        assert isinstance(td.get("sources"), list) and len(td["sources"]) >= 1
+        assert isinstance(td.get("latency_ms"), int) and td["latency_ms"] >= 1
+        assert td.get("confidence") == "verified_rag"
+
+        # 3. PCM Marks-to-Percentile prediction ("145 marks")
+        r_marks = client.post(
+            "/api/ai/chat",
+            json={"message": "What colleges can I get with 145 marks in MHT-CET in Pune for CS?"},
+        )
+        assert r_marks.status_code == 200
+        assert r_marks.json()["intent"] == "mhtcet_predict"
+        assert "99." in r_marks.json()["reply"] or "98." in r_marks.json()["reply"]
+
+        # 4. Inverted Recruiter Index lookup
+        r_rec = client.post(
+            "/api/ai/chat",
+            json={"message": "Which colleges in Pune have Goldman Sachs and PhonePe placements?"},
+        )
+        assert r_rec.status_code == 200
+        rd = r_rec.json()
+        assert rd["intent"] == "recruiter_search"
+        assert "6006" in rd["reply"] or "6271" in rd["reply"]
+        assert len(rd["cards"]) >= 1
+
+        # 5. Live Freeze vs Float R1->R4 Decision Advisor
+        r_ff = client.post(
+            "/api/ai/chat",
+            json={"message": "I got allotted 6175 at 97.6 percentile GOPENS, should I freeze or float?"},
+        )
+        assert r_ff.status_code == 200
+        ffd = r_ff.json()
+        assert ffd["intent"] == "freeze_vs_float"
+        assert "Upgrade Probability" in ffd["reply"]
+        assert any(l["href"] == "/pro-command" for l in ffd["links"])
+
+        # 6. Personalized ACAP / ILS Spot Sniper + Scholarship Break-Even
+        r_spot = client.post(
+            "/api/ai/chat",
+            json={"message": "What are my ACAP spot round chances at 98.1 percentile GOBCS in Pune?"},
+        )
+        assert r_spot.status_code == 200
+        spd = r_spot.json()
+        assert spd["intent"] == "acap_ils_sniper"
+        assert "Scholarship Forfeiture Warning" in spd["reply"]
+
+        # 7. Cross-Board JoSAA vs Maharashtra CAP comparison
+        r_xb = client.post(
+            "/api/ai/chat",
+            json={"message": "Compare VNIT Nagpur vs COEP Pune"},
+        )
+        assert r_xb.status_code == 200
+        xbd = r_xb.json()
+        assert xbd["intent"] == "cross_board_compare"
+        assert "JoSAA" in xbd["reply"] and "6006" in xbd["reply"]
+
+        # 8. Personalized Net Payable Fee (OBC Female -> Girls 100% Tuition Waiver)
+        r_net = client.post(
+            "/api/ai/chat",
+            json={"message": "Tell me about SPIT Mumbai fees for an OBC girl"},
+        )
+        assert r_net.status_code == 200
+        assert r_net.json()["intent"] == "college_detail"
+        assert "3215" in r_net.json()["reply"]
+        assert "Girls 100% Tuition Waiver" in r_net.json()["reply"]
+
+        # 9. Multi-turn student score & category carryover ("What about Mumbai?")
+        r_mem = client.post(
+            "/api/ai/chat",
+            json={
+                "message": "What about Mumbai?",
+                "history": [
+                    {
+                        "role": "user",
+                        "content": "What colleges can I get at 98.2 percentile GOBCS in Pune for CS?",
+                    },
+                    {
+                        "role": "assistant",
+                        "content": "Here are your Pune options for 98.20%ile GOBCS...",
+                    },
+                ],
+            },
+        )
+        assert r_mem.status_code == 200
+        md = r_mem.json()
+        assert md["intent"] == "mhtcet_predict"
+        assert "98.2" in md["reply"] and "GOBCS" in md["reply"] and "Mumbai" in md["reply"]
+
+        # 10. Bounded LRU bundle cache populated & fast on repeat lookup
+        assert len(_BUNDLE_CACHE) > 0
+        r_cached = client.post("/api/ai/chat", json={"message": "Tell me about COEP Pune"})
+        assert r_cached.status_code == 200
+        assert r_cached.json()["latency_ms"] < 250
+    finally:
+        db = AppSessionLocal()
+        try:
+            db.query(AIChatUsage).filter(AIChatUsage.actor_key == "ip:testclient").delete(
+                synchronize_session=False
+            )
+            db.commit()
+        finally:
+            db.close()
+
+
+
 

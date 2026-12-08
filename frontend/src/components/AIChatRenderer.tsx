@@ -1,16 +1,18 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import {
   ArrowUpRight,
   BookOpen,
   Building2,
+  ChevronDown,
   Crown,
   ExternalLink,
   Globe,
   Lock,
   MapPin,
+  ShieldCheck,
   Sparkles,
   Zap,
 } from "lucide-react";
@@ -70,6 +72,10 @@ export interface ChatMessage {
   cards?: AICardData[];
   links?: AINavLink[];
   follow_ups?: string[];
+  sources?: string[];
+  latencyMs?: number;
+  confidence?: string;
+  feedback?: "up" | "down" | null;
   timestamp: string;
 }
 
@@ -203,16 +209,16 @@ export function SafeMarkdown({
       blocks.push(
         <div
           key={`tbl-${blkKey++}`}
-          className="my-2 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white"
+          className="my-3 overflow-x-auto rounded-xl border border-[#E2E8F0] bg-white shadow-2xs"
         >
-          <table className="w-full text-left border-collapse">
+          <table className="w-full text-left border-collapse tabular-nums">
             <thead>
               <tr className="bg-[#F8FAFC] border-b border-[#E2E8F0]">
                 {headers.map((h, hIdx) => (
                   <th
                     key={hIdx}
                     className={`${
-                      compact ? "px-2 py-1.5 text-[10px]" : "px-3 py-2 text-[11px]"
+                      compact ? "px-2.5 py-1.5 text-[10px]" : "px-3.5 py-2.5 text-[11px]"
                     } font-bold uppercase tracking-wider text-[#475569] whitespace-nowrap`}
                   >
                     {renderInline(h, onNavigate)}
@@ -224,13 +230,15 @@ export function SafeMarkdown({
               {bodyRows.map((row, rIdx) => (
                 <tr
                   key={rIdx}
-                  className={rIdx % 2 === 1 ? "bg-[#F8FAFC]/50" : "bg-white"}
+                  className={`${
+                    rIdx % 2 === 1 ? "bg-[#F8FAFC]/55" : "bg-white"
+                  } hover:bg-[#EEF2FF]/40 transition-colors`}
                 >
                   {row.map((cell, cIdx) => (
                     <td
                       key={cIdx}
                       className={`${
-                        compact ? "px-2 py-1.5 text-[11px]" : "px-3 py-2 text-xs"
+                        compact ? "px-2.5 py-1.5 text-[11px]" : "px-3.5 py-2.5 text-[12.5px]"
                       } text-[#1E293B] align-top whitespace-nowrap`}
                     >
                       {renderInline(cell, onNavigate)}
@@ -245,16 +253,44 @@ export function SafeMarkdown({
       continue;
     }
 
+    // Horizontal divider
+    if (/^(-{3,}|\*{3,})$/.test(trimmed)) {
+      blocks.push(<hr key={`hr-${blkKey++}`} className="my-3 border-[#E2E8F0]" />);
+      i++;
+      continue;
+    }
+
+    // Fenced code block
+    if (trimmed.startsWith("```")) {
+      i++;
+      const codeLines: string[] = [];
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      blocks.push(
+        <pre
+          key={`pre-${blkKey++}`}
+          className="my-2.5 overflow-x-auto rounded-xl bg-[#0F172A] text-[#F8FAFC] p-3.5 text-xs font-mono leading-relaxed"
+        >
+          <code>{codeLines.join("\n")}</code>
+        </pre>
+      );
+      continue;
+    }
+
     // Headings
-    if (trimmed.startsWith("### ")) {
+    if (trimmed.startsWith("## ") || trimmed.startsWith("### ")) {
+      const text = trimmed.startsWith("### ") ? trimmed.slice(4) : trimmed.slice(3);
       blocks.push(
         <h3
           key={`h3-${blkKey++}`}
           className={`${
-            compact ? "text-[13px]" : "text-sm sm:text-[15px]"
-          } font-extrabold text-[#172554] mt-2 first:mt-0 mb-1 tracking-tight`}
+            compact ? "text-[13px]" : "text-[15.5px] sm:text-[16.5px]"
+          } font-extrabold text-[#172554] mt-3 first:mt-0 mb-1.5 tracking-tight leading-snug`}
         >
-          {renderInline(trimmed.slice(4), onNavigate)}
+          {renderInline(text, onNavigate)}
         </h3>
       );
       i++;
@@ -266,12 +302,57 @@ export function SafeMarkdown({
           key={`h4-${blkKey++}`}
           className={`${
             compact ? "text-[11px]" : "text-xs"
-          } font-bold uppercase tracking-wider text-[#4F46E5] mt-2.5 mb-1`}
+          } font-bold uppercase tracking-wider text-[#4F46E5] mt-3 mb-1`}
         >
           {renderInline(trimmed.slice(5), onNavigate)}
         </h4>
       );
       i++;
+      continue;
+    }
+
+    // Blockquote
+    if (trimmed.startsWith("> ")) {
+      const qLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith("> ")) {
+        qLines.push(lines[i].trim().slice(2));
+        i++;
+      }
+      blocks.push(
+        <blockquote
+          key={`bq-${blkKey++}`}
+          className="my-2 border-l-2 border-[#4F46E5] bg-[#EEF2FF]/45 pl-3 py-1.5 pr-2.5 rounded-r-lg text-[#334155] text-[13px] leading-relaxed"
+        >
+          {renderInline(qLines.join(" "), onNavigate)}
+        </blockquote>
+      );
+      continue;
+    }
+
+    // Ordered list
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\d+\.\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^\d+\.\s+/, ""));
+        i++;
+      }
+      blocks.push(
+        <ol
+          key={`ol-${blkKey++}`}
+          className="space-y-1.5 my-2 pl-4 list-decimal marker:text-[#4F46E5] marker:font-semibold"
+        >
+          {items.map((it, idx) => (
+            <li
+              key={idx}
+              className={`${
+                compact ? "text-[12px]" : "text-[14px] sm:text-[14.5px]"
+              } leading-[1.68] text-[#1E293B]`}
+            >
+              {renderInline(it, onNavigate)}
+            </li>
+          ))}
+        </ol>
+      );
       continue;
     }
 
@@ -286,13 +367,16 @@ export function SafeMarkdown({
         i++;
       }
       blocks.push(
-        <ul key={`ul-${blkKey++}`} className="space-y-1 my-1 pl-3.5 list-disc marker:text-[#4F46E5]">
+        <ul
+          key={`ul-${blkKey++}`}
+          className="space-y-1.5 my-2 pl-4 list-disc marker:text-[#4F46E5]"
+        >
           {items.map((it, idx) => (
             <li
               key={idx}
               className={`${
-                compact ? "text-[12px]" : "text-[13px]"
-              } leading-relaxed text-[#334155]`}
+                compact ? "text-[12px]" : "text-[14px] sm:text-[14.5px]"
+              } leading-[1.68] text-[#1E293B]`}
             >
               {renderInline(it, onNavigate)}
             </li>
@@ -307,8 +391,8 @@ export function SafeMarkdown({
       <p
         key={`p-${blkKey++}`}
         className={`${
-          compact ? "text-[12px]" : "text-[13px]"
-        } leading-relaxed text-[#334155] my-1`}
+          compact ? "text-[12px]" : "text-[14px] sm:text-[14.5px]"
+        } leading-[1.7] text-[#1E293B] my-1.5`}
       >
         {renderInline(trimmed, onNavigate)}
       </p>
@@ -316,7 +400,65 @@ export function SafeMarkdown({
     i++;
   }
 
-  return <div className="space-y-1">{blocks}</div>;
+  return <div className="space-y-1.5">{blocks}</div>;
+}
+
+export function AISourcesAccordion({
+  sources,
+  latencyMs,
+  mode,
+  compact = false,
+}: {
+  sources?: string[];
+  latencyMs?: number;
+  mode?: string;
+  compact?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  if (!sources || sources.length === 0) return null;
+
+  return (
+    <div className="mb-1.5">
+      <button
+        type="button"
+        onClick={() => setExpanded((p) => !p)}
+        className={`inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] hover:bg-[#EEF2FF]/60 hover:border-[#4F46E5]/30 transition-colors cursor-pointer ${
+          compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-1 text-[11px]"
+        } font-medium text-[#475569]`}
+      >
+        <ShieldCheck size={12} className="text-emerald-600 shrink-0" />
+        <span className="font-semibold text-[#172554]">
+          Verified ({sources.length} {sources.length === 1 ? "source" : "sources"})
+        </span>
+        {mode === "hybrid_llm" && (
+          <span className="text-[#4F46E5] font-semibold">• Hybrid LLM</span>
+        )}
+        {latencyMs != null && latencyMs > 0 && (
+          <span className="font-mono text-[10px] text-[#64748B]">• {latencyMs}ms</span>
+        )}
+        <ChevronDown
+          size={11}
+          className={`text-[#64748B] transition-transform duration-150 ${
+            expanded ? "rotate-180" : ""
+          }`}
+        />
+      </button>
+
+      {expanded && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5 p-2 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]">
+          {sources.map((src, idx) => (
+            <span
+              key={idx}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-[#E2E8F0] text-[10.5px] font-medium text-[#334155]"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              {src}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function AIEntityCard({
@@ -454,9 +596,11 @@ export function formatTokenCount(n: number): string {
 export function AITokenQuotaBar({
   quota,
   compact = false,
+  sidebar = false,
 }: {
   quota: AIQuotaInfo | null;
   compact?: boolean;
+  sidebar?: boolean;
 }) {
   if (!quota) return null;
 
@@ -479,14 +623,18 @@ export function AITokenQuotaBar({
   return (
     <div
       className={`${
-        compact ? "px-3.5 py-2" : "px-4 py-2.5 rounded-2xl border"
+        sidebar
+          ? "p-2.5 rounded-xl border"
+          : compact
+          ? "px-3.5 py-2 border-b"
+          : "px-4 py-2.5 rounded-2xl border"
       } ${
         isExhausted
           ? "bg-red-50/90 border-red-200"
           : isPro
           ? "bg-emerald-50/60 border-emerald-200/80"
           : "bg-[#F8FAFC] border-[#E2E8F0]"
-      } border-b shrink-0`}
+      } shrink-0`}
     >
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <div className="flex items-center gap-1.5 min-w-0">

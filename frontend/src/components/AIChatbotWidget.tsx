@@ -21,6 +21,7 @@ import {
   AIEntityCard,
   AIFollowUpChips,
   AIQuotaInfo,
+  AISourcesAccordion,
   AITokenQuotaBar,
   ChatMessage,
   SafeMarkdown,
@@ -33,10 +34,10 @@ const SESSION_KEY = "cap_compass_ai_chat_v1";
 
 const DEFAULT_STARTERS = [
   "Tell me everything about COEP Pune (package, fees, location, cutoffs)",
-  "Compare VJTI vs SPIT vs PICT placements & ROI",
   "What colleges can I get at 97.5 percentile GOPENS in Pune CS?",
-  "Highest package engineering colleges in Maharashtra",
-  "Tell me about IIT Bombay & VNIT Nagpur NIRF rank & cutoffs",
+  "Should I freeze or float PCCOE at 97.8 percentile GOPENS?",
+  "Which colleges in Pune have Goldman Sachs and PhonePe placements?",
+  "Compare VNIT Nagpur vs COEP Pune fees, NIRF rank & placements",
   "Explain Girls 100% fee waiver, TFWS & CAP documents",
 ];
 
@@ -215,6 +216,9 @@ export default function AIChatbotWidget() {
         cards: data.cards || [],
         links: data.links || [],
         follow_ups: data.follow_ups || [],
+        sources: data.sources || [],
+        latencyMs: data.latency_ms,
+        confidence: data.confidence,
         timestamp: new Date().toLocaleTimeString([], {
           hour: "2-digit",
           minute: "2-digit",
@@ -431,6 +435,12 @@ export default function AIChatbotWidget() {
                           </p>
                         ) : (
                           <div className="space-y-2.5">
+                            <AISourcesAccordion
+                              sources={msg.sources}
+                              latencyMs={msg.latencyMs}
+                              mode={msg.mode}
+                              compact
+                            />
                             <SafeMarkdown
                               content={msg.content}
                               compact

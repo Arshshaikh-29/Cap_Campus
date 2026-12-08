@@ -1145,12 +1145,15 @@ export default function NavigationShell({
           initial={{ opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="flex-1 flex flex-col min-w-0 pb-2 md:pb-0"
+          className={`flex-1 flex flex-col min-w-0 ${
+            pathname.startsWith("/ai-chat") ? "" : "pb-2 md:pb-0"
+          }`}
         >
           {children}
         </motion.main>
 
-        {/* COMPACT ENTERPRISE FOOTER */}
+        {/* COMPACT ENTERPRISE FOOTER (hidden on full-viewport /ai-chat workspace) */}
+        {!pathname.startsWith("/ai-chat") && (
         <footer className="bg-white border-t border-[#E2E8F0] py-5 pb-24 md:pb-5 text-xs text-[#64748B] print:hidden">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1192,12 +1195,13 @@ export default function NavigationShell({
               >
                 Disclaimer
               </button>
-              <Link href="/admin" className="hover:text-[#172554]">
-                Admin
-              </Link>
+                <Link href="/admin" className="hover:text-[#172554]">
+                  Admin
+                </Link>
+              </div>
             </div>
-          </div>
-        </footer>
+          </footer>
+        )}
       </div>
 
       {/* INFO & SHORTLIST MODALS */}

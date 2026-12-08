@@ -24,10 +24,12 @@ Operates in Hybrid Mode:
 
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
 import threading
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -71,6 +73,11 @@ from .college_websites import get_college_links
 from .database import get_app_db, get_db
 from .models import AIChatUsage, CollegeRecord, PaymentOrder
 from .rank_scale import get_rank_scale
+from .pro_strategy import (
+    _build_course_trajectories,
+    _compute_mh_net_fee,
+    _logistic_prob,
+)
 from .seat_matrix import (
     ACAP_VACANCY_PDF_URL,
     BROCHURE_2026_PDF_URL,
@@ -282,6 +289,19 @@ MH_COLLEGE_ALIASES: Dict[str, str] = {
     "atharva": "3203",
     "mgm kamothe": "3175",
     "sandip": "5109",
+    "skncoe": "6178",
+    "kjsce": "3209",
+    "frcrce": "3184",
+    "vjti matunga": "3012",
+    "coep shivajinagar": "6006",
+    "spit andheri": "3215",
+    "pict dhankawadi": "6271",
+    "vit bibwewadi": "6273",
+    "pccoe nigdi": "6175",
+    "cummins karvenagar": "6276",
+    "walchand college": "6007",
+    "dy patil": "6272",
+    "jspm": "6141",
 }
 
 # Popular All-India JoSAA / NIRF aliases
@@ -460,6 +480,9 @@ CAP_STEPS = [
 # ---------------------------------------------------------------------------
 _INDEX_LOCK = threading.Lock()
 _INDEX_CACHE: Optional[Dict[str, Any]] = None
+_BUNDLE_LOCK = threading.Lock()
+_BUNDLE_CACHE: Dict[Tuple[str, str], Dict[str, Any]] = {}
+_BUNDLE_CACHE_MAX = 512
 
 _STOP_WORDS = {
     "the", "of", "and", "in", "for", "to", "a", "an", "is", "are", "was", "what",
@@ -561,6 +584,30 @@ def _load_index(db: Session) -> Dict[str, Any]:
             pass
 
         sm = _load_matrix()
+        sm_colleges = sm.get("colleges", {})
+        total_intake_2026 = sum(
+            int(v.get("total_sanctioned_intake") or 0) for v in sm_colleges.values()
+        )
+        total_acap_2026 = sum(
+            int(v.get("total_acap_vacant_seats") or 0) for v in sm_colleges.values()
+        )
+
+        recruiter_map: Dict[str, List[str]] = {}
+        recruiter_display: Dict[str, str] = {}
+        for c_code, ins_entry in VERIFIED_COLLEGE_INSIGHTS.items():
+            if c_code not in mh_colleges:
+                continue
+            for rec_name in ins_entry.get("top_recruiters") or []:
+                rn_key = _norm_text(rec_name)
+                if not rn_key:
+                    continue
+                recruiter_display.setdefault(rn_key, rec_name)
+                if c_code not in recruiter_map.setdefault(rn_key, []):
+                    recruiter_map[rn_key].append(c_code)
+        for rn_key in recruiter_map:
+            recruiter_map[rn_key].sort(
+                key=lambda c: -float(VERIFIED_COLLEGE_INSIGHTS[c].get("nirf_median_lpa") or 0.0)
+            )
 
         _INDEX_CACHE = {
             "mh_colleges": mh_colleges,
@@ -571,8 +618,12 @@ def _load_index(db: Session) -> Dict[str, Any]:
             "nirf_insts": nirf_insts,
             "total_josaa_records": int(total_josaa_records),
             "india_states": sorted(india_states),
-            "seat_matrix_colleges_count": len(sm.get("colleges", {})),
+            "seat_matrix_colleges_count": len(sm_colleges),
             "seat_matrix_courses_count": len(sm.get("courses", {})),
+            "seat_matrix_total_intake": int(total_intake_2026),
+            "seat_matrix_total_acap": int(total_acap_2026),
+            "recruiter_map": recruiter_map,
+            "recruiter_display": recruiter_display,
         }
         return _INDEX_CACHE
 
@@ -699,6 +750,23 @@ def _extract_mh_colleges(text: str, index: Dict[str, Any], max_hits: int = 4) ->
                 seen.add(code)
                 found.append((10_000, code))
 
+        # 4. Typo-tolerant fuzzy alias recovery (e.g. "coepp", "walchnd", "cumins", "thadmal")
+        if not found and distinctive:
+            alias_keys = [k for k in MH_COLLEGE_ALIASES.keys() if len(k) >= 4 and not k.isdigit()]
+            words = [w for w in norm.split() if len(w) >= 4 and w not in _STOP_WORDS and w not in branch_noise and w not in city_tokens]
+            cands = list(words)
+            for i in range(len(words) - 1):
+                cands.append(f"{words[i]} {words[i + 1]}")
+            for cand in cands:
+                matches = difflib.get_close_matches(cand, alias_keys, n=1, cutoff=0.82)
+                if matches and matches[0][0] == cand[0]:
+                    f_code = MH_COLLEGE_ALIASES[matches[0]]
+                    if f_code in index["mh_colleges"] and f_code not in seen:
+                        seen.add(f_code)
+                        found.append((12_000 + norm.find(cand.split()[0]), f_code))
+                        if len(found) >= max_hits:
+                            break
+
     found.sort(key=lambda x: x[0])
     return [c for _, c in found[:max_hits]]
 
@@ -731,10 +799,29 @@ def _extract_india_institutes(text: str, index: Dict[str, Any], max_hits: int = 
     for m in re.finditer(r"\b(iit|nit|iiit)\s+([a-z]{3,16})\b", norm):
         itype, place = m.group(1).upper(), m.group(2)
         for j in index["josaa_insts"]:
-            if j["institute_type"] == itype and (place in j["norm_name"] or place in _norm_text(j["city"])):
+            if j["institute_type"] == itype and (
+                place in j["norm_name"]
+                or place in _norm_text(j["city"])
+                or bool(difflib.get_close_matches(place, [w for w in j["norm_name"].split() if len(w) >= 4], n=1, cutoff=0.80))
+            ):
                 if j["name"] not in seen_names:
                     seen_names.add(j["name"])
                     hits.append({"source": "josaa", **j})
+                    break
+
+    # Fuzzy alias recovery for typos like "vnit nagpr", "bits pilni"
+    if not hits and re.search(r"\b(iit|nit|iiit|vnit|mnit|nitk|bits|dtu|nsut|jadavpur)\b", norm):
+        ind_keys = [k for k in INDIA_INSTITUTE_ALIASES.keys() if len(k) >= 4]
+        toks = norm.split()
+        bigrams = [f"{toks[i]} {toks[i + 1]}" for i in range(len(toks) - 1)] + [t for t in toks if len(t) >= 4]
+        for bg in bigrams:
+            close = difflib.get_close_matches(bg, ind_keys, n=1, cutoff=0.82)
+            if close and close[0][0] == bg[0]:
+                t_low = INDIA_INSTITUTE_ALIASES[close[0]].lower()
+                match_j = next((j for j in index["josaa_insts"] if t_low in j["name"].lower()), None)
+                if match_j and match_j["name"] not in seen_names:
+                    seen_names.add(match_j["name"])
+                    hits.append({"source": "josaa", **match_j})
                     break
 
     return hits[:max_hits]
@@ -909,10 +996,53 @@ def _extract_josaa_category(text: str) -> str:
     return "OPEN"
 
 
+_PCM_MARKS_ANCHORS: List[Tuple[float, float]] = [
+    (200.0, 100.00),
+    (175.0, 99.90),
+    (160.0, 99.65),
+    (150.0, 99.30),
+    (140.0, 98.80),
+    (130.0, 98.05),
+    (120.0, 97.00),
+    (110.0, 95.60),
+    (100.0, 93.80),
+    (90.0, 91.00),
+    (80.0, 86.50),
+    (70.0, 79.00),
+    (60.0, 68.00),
+    (50.0, 52.00),
+    (35.0, 25.00),
+    (0.0, 1.00),
+]
+
+
+def _marks_to_percentile_est(marks: float) -> float:
+    m = max(0.0, min(200.0, float(marks)))
+    for i in range(len(_PCM_MARKS_ANCHORS) - 1):
+        m_hi, p_hi = _PCM_MARKS_ANCHORS[i]
+        m_lo, p_lo = _PCM_MARKS_ANCHORS[i + 1]
+        if m >= m_lo:
+            if m_hi == m_lo:
+                return p_hi
+            ratio = (m - m_lo) / (m_hi - m_lo)
+            return round(p_lo + ratio * (p_hi - p_lo), 2)
+    return 1.0
+
+
+def _extract_marks(text: str) -> Optional[float]:
+    low = (text or "").lower()
+    m = re.search(r"\b(\d{2,3}(?:\.\d+)?)\s*(?:marks?\b|/200\b|out\s+of\s+200\b)", low)
+    if m:
+        val = float(m.group(1))
+        if 15.0 <= val <= 200.0:
+            return val
+    return None
+
+
 def _extract_score(text: str) -> Tuple[Optional[float], Optional[int]]:
     """
     Extract (percentile, rank) from natural language text.
-    Supports: '98.5 percentile', '98.5%ile', '98.5%', 'got 96.4', 'rank 12000', '12.5k rank', 'air 2500'.
+    Supports: '98.5 percentile', '98.5%ile', '98.5%', 'got 96.4', 'rank 12000', '12.5k rank', 'air 2500', '145 marks'.
     """
     low = (text or "").lower()
     pct: Optional[float] = None
@@ -954,13 +1084,25 @@ def _extract_score(text: str) -> Tuple[Optional[float], Optional[int]]:
         if 1 <= num <= 1_600_000:
             rnk = int(round(num))
 
+    if pct is None and rnk is None:
+        marks_val = _extract_marks(text)
+        if marks_val is not None:
+            pct = _marks_to_percentile_est(marks_val)
+
     return pct, rnk
 
 
 # ---------------------------------------------------------------------------
-# STRUCTURED DATA BUILDERS (100% Grounded in Live Databases)
+# STRUCTURED DATA BUILDERS (100% Grounded in Live Databases + Fast LRU Cache)
 # ---------------------------------------------------------------------------
 def _build_mh_college_bundle(code: str, db: Session, index: Dict[str, Any], category: str = "GOPENS") -> Optional[Dict[str, Any]]:
+    norm_cat = (category or "GOPENS").upper().strip()
+    cache_key = (code, norm_cat)
+    with _BUNDLE_LOCK:
+        cached = _BUNDLE_CACHE.get(cache_key)
+    if cached is not None:
+        return dict(cached)
+
     meta = index["mh_colleges"].get(code)
     if not meta:
         return None
@@ -1052,7 +1194,7 @@ def _build_mh_college_bundle(code: str, db: Session, index: Dict[str, Any], cate
             nirf_hit = nr
             break
 
-    return {
+    bundle_out = {
         "college_code": code,
         "college_name": name,
         "city": city,
@@ -1069,6 +1211,11 @@ def _build_mh_college_bundle(code: str, db: Session, index: Dict[str, Any], cate
         "round_drops": branch_r1_r4,
         "nirf": nirf_hit,
     }
+    with _BUNDLE_LOCK:
+        if len(_BUNDLE_CACHE) >= _BUNDLE_CACHE_MAX:
+            _BUNDLE_CACHE.pop(next(iter(_BUNDLE_CACHE)))
+        _BUNDLE_CACHE[cache_key] = bundle_out
+    return dict(bundle_out)
 
 
 def _mh_college_card(bundle: Dict[str, Any]) -> Dict[str, Any]:
@@ -1179,6 +1326,19 @@ def _format_mh_college_response(
         if roi and roi.get("payback_years"):
             lines.append(
                 f"- **ROI Verdict:** **{roi['roi_tier']}** — ~**{roi['payback_years']} years** fee payback based on NIRF median salary."
+            )
+        is_fem_q = bool(re.search(r"\b(girl|girls|female|ladies|women)\b", low)) or requested_cat.startswith("L")
+        inc_low_q = not bool(re.search(r"(?:above|over|>)\s*8\s*(?:l|lakh|lakhs)", low))
+        if is_fem_q or requested_cat != "GOPENS" or any(k in low for k in ("net fee", "scholarship", "waiver", "mahadbt", "tfws", "obc", "ews", "sc", "st")):
+            net_yr, scheme_lbl = _compute_mh_net_fee(
+                int(fe["annual_open_inr"]),
+                requested_cat,
+                "female" if is_fem_q else "male",
+                inc_low_q,
+            )
+            saved_4yr = max(0, (int(fe["annual_open_inr"]) - net_yr) * 4)
+            lines.append(
+                f"- **Your Estimated Net Payable Fee (`{requested_cat}`{' • Female' if is_fem_q else ''}):** **{_fmt_inr(net_yr)} / yr** (**{_fmt_inr(net_yr * 4)}** over 4 years — saves **{_fmt_inr(saved_4yr)}** via *{scheme_lbl}*)."
             )
     else:
         lines.append(
@@ -2136,6 +2296,576 @@ def _handle_state_portals(user_text: str) -> Tuple[str, List[Dict[str, Any]], Li
     )
 
 
+def _extract_recruiters(text: str, index: Dict[str, Any]) -> List[str]:
+    norm_q = f" {_norm_text(text)} "
+    rec_map: Dict[str, List[str]] = index.get("recruiter_map", {})
+    if not rec_map:
+        return []
+
+    found: List[str] = []
+
+    def _add(k: str) -> None:
+        if k in rec_map and k not in found:
+            found.append(k)
+
+    if any(tag in norm_q for tag in (" faang ", " maang ", " big tech ")):
+        for k in ("google", "microsoft", "amazon", "oracle", "phonepe"):
+            _add(k)
+
+    alias_pairs = [
+        ("jp morgan", "jpmorgan chase"),
+        ("jpmorgan", "jpmorgan chase"),
+        ("de shaw", "d e shaw"),
+        ("deshaw", "d e shaw"),
+        ("goldman", "goldman sachs"),
+        ("morgan stanley", "morgan stanley"),
+        ("deutsche", "deutsche bank"),
+        ("texas instruments", "texas instruments"),
+        ("bajaj auto", "bajaj auto"),
+    ]
+    for phrase, target in alias_pairs:
+        if f" {phrase} " in norm_q:
+            _add(target)
+
+    ambiguous_short = {"tata", "abb", "l t"}
+    for rn_key in sorted(rec_map.keys(), key=len, reverse=True):
+        if len(rn_key) < 3 or rn_key in ambiguous_short:
+            continue
+        if f" {rn_key} " in norm_q:
+            _add(rn_key)
+
+    return found[:5]
+
+
+def _handle_recruiter_search(
+    rec_keys: List[str],
+    cities: List[str],
+    db: Session,
+    index: Dict[str, Any],
+) -> Tuple[str, List[Dict[str, Any]], List[Dict[str, str]], List[str]]:
+    rec_map: Dict[str, List[str]] = index.get("recruiter_map", {})
+    rec_disp: Dict[str, str] = index.get("recruiter_display", {})
+    labels = [rec_disp.get(k, k.title()) for k in rec_keys]
+
+    matched_codes: List[str] = []
+    code_matched_recs: Dict[str, List[str]] = {}
+    for k in rec_keys:
+        disp = rec_disp.get(k, k.title())
+        for code in rec_map.get(k, []):
+            meta = index["mh_colleges"].get(code)
+            if not meta:
+                continue
+            if cities and meta["city"].lower() not in {c.lower() for c in cities}:
+                continue
+            if code not in matched_codes:
+                matched_codes.append(code)
+            code_matched_recs.setdefault(code, []).append(disp)
+
+    matched_codes.sort(
+        key=lambda c: (
+            -len(code_matched_recs.get(c, [])),
+            -float((VERIFIED_COLLEGE_INSIGHTS.get(c) or {}).get("nirf_median_lpa") or 0.0),
+            -float((VERIFIED_COLLEGE_INSIGHTS.get(c) or {}).get("highest_lpa") or 0.0),
+        )
+    )
+
+    city_note = f" in **{', '.join(cities)}**" if cities else " across **Maharashtra**"
+    lines = [
+        f"### Verified Campus Placements for {', '.join(labels)}{city_note}",
+        f"Indexed from official **NIRF 2025 & Training/Placement Office (TPO) filings** ({len(matched_codes)} verified Maharashtra campuses matched):",
+        "",
+    ]
+
+    if not matched_codes:
+        lines.append(
+            f"No verified campus records matched **{', '.join(labels)}**{city_note}. Try removing the city filter or checking top placement leaders across Mumbai and Pune."
+        )
+        return (
+            "\n".join(lines),
+            [],
+            [{"label": "Open ROI & Placement Finder", "href": "/roi-finder"}],
+            [
+                "Show highest package engineering colleges in Maharashtra",
+                "Which colleges have Goldman Sachs and PhonePe placements?",
+                "Compare COEP vs VJTI vs SPIT vs PICT",
+            ],
+        )
+
+    lines.extend(
+        [
+            "| College | City | NIRF Median CTC | Highest CTC | Open Fee / Yr | Placement Rate | Key Verified Recruiters |",
+            "| :--- | :---: | :---: | :---: | :---: | :---: | :--- |",
+        ]
+    )
+    for code in matched_codes[:12]:
+        meta = index["mh_colleges"][code]
+        ins = VERIFIED_COLLEGE_INSIGHTS.get(code) or {}
+        cname = meta["college_name"].split(",")[0][:30]
+        med = f"**₹{ins['nirf_median_lpa']}L**" if ins.get("nirf_median_lpa") else "—"
+        hi = f"₹{ins['highest_lpa']}L" if ins.get("highest_lpa") else "—"
+        fee = _fmt_inr(ins.get("annual_open_inr")) if ins.get("annual_open_inr") else "—"
+        pr = f"{ins['placement_rate_pct']}%" if ins.get("placement_rate_pct") else "—"
+        recs = ", ".join((ins.get("top_recruiters") or [])[:4])
+        lines.append(
+            f"| [{cname}](/college/{code}) (`{code}`) | {meta['city']} | {med} | {hi} | {fee} | {pr} | {recs} |"
+        )
+
+    cards: List[Dict[str, Any]] = []
+    for code in matched_codes[:3]:
+        b = _build_mh_college_bundle(code, db, index)
+        if b:
+            cards.append(_clean_card(_mh_college_card(b)))
+
+    nav_links = [
+        {"label": "Open ROI & Net Fee Finder", "href": "/roi-finder"},
+        {"label": "Compare Top Campuses", "href": "/compare"},
+        {"label": "Pro Strategy Lab", "href": "/pro-command"},
+    ]
+    follow_ups = [
+        f"Compare {matched_codes[0]} vs {matched_codes[1]} placements, fees & cutoffs"
+        if len(matched_codes) >= 2
+        else f"Tell me everything about {matched_codes[0]}",
+        f"What percentile is needed for CS at {matched_codes[0]}?",
+        "Show best ROI engineering colleges in Maharashtra",
+    ]
+    return "\n".join(lines), cards, nav_links, follow_ups
+
+
+def _handle_freeze_vs_float(
+    pct: Optional[float],
+    rnk: Optional[int],
+    cat: str,
+    user_text: str,
+    allotted_code: Optional[str],
+    cities: List[str],
+    branch_kws: List[str],
+    db: Session,
+    index: Dict[str, Any],
+) -> Tuple[str, List[Dict[str, Any]], List[Dict[str, str]], List[str]]:
+    scale = get_rank_scale(db)
+    assumed_score = False
+    if pct is None and rnk is None:
+        stu_pct = 97.0
+        stu_rnk = int(round(scale.pct_to_rank(scale.latest_year, stu_pct)))
+        assumed_score = True
+    else:
+        stu_pct = pct if pct is not None else scale.rank_to_pct(scale.latest_year, rnk)
+        stu_rnk = int(round(rnk if rnk is not None else scale.pct_to_rank(scale.latest_year, stu_pct)))
+
+    low = user_text.lower()
+    is_female = bool(re.search(r"\b(girl|female|ladies|woman|women|daughter)\b", low)) or cat.upper().startswith("L")
+    courses, latest_year, _ = _build_course_trajectories(
+        db,
+        req_cat=cat,
+        gender="female" if is_female else "male",
+        income_below_8l=True,
+        cities=cities or None,
+    )
+
+    def _quality(c: Dict[str, Any]) -> float:
+        return float(c.get("nirf_median_lpa") or 0.0) * 1.8 + float(c["r1_percentile"])
+
+    baseline: Optional[Dict[str, Any]] = None
+    if allotted_code:
+        cand_allotted = [c for c in courses if c["college_code"] == allotted_code]
+        if branch_kws:
+            br_filt = [c for c in cand_allotted if any(kw.lower() in c["branch"].lower() for kw in branch_kws)]
+            if br_filt:
+                cand_allotted = br_filt
+        if cand_allotted:
+            cand_allotted.sort(key=lambda c: abs(float(c["r1_percentile"]) - stu_pct))
+            baseline = cand_allotted[0]
+
+    if baseline is None and courses:
+        realistic = [
+            c for c in courses if _logistic_prob(stu_rnk, c["r1_rank"], c["sigma"]) >= 52.0
+        ]
+        if branch_kws:
+            br_real = [c for c in realistic if any(kw.lower() in c["branch"].lower() for kw in branch_kws)]
+            if br_real:
+                realistic = br_real
+        if realistic:
+            realistic.sort(key=_quality, reverse=True)
+            baseline = realistic[0]
+
+    base_q = _quality(baseline) if baseline else (stu_pct - 0.5)
+    upgrades: List[Tuple[float, Dict[str, Any]]] = []
+    for c in courses:
+        if baseline and c["college_code"] == baseline["college_code"] and c["branch"] == baseline["branch"]:
+            continue
+        if branch_kws and not any(kw.lower() in c["branch"].lower() for kw in branch_kws):
+            continue
+        if _quality(c) <= base_q + 0.30:
+            continue
+        p_r4 = _logistic_prob(stu_rnk, c["r4_rank"], c["sigma"])
+        if 10.0 <= p_r4 <= 94.0:
+            upgrades.append((p_r4, c))
+
+    upgrades.sort(key=lambda x: (-_quality(x[1]) * (0.45 + x[0] / 100.0), -x[0]))
+    seen_col_br = set()
+    top_upgrades: List[Tuple[float, Dict[str, Any]]] = []
+    for prob, c in upgrades:
+        key = (c["college_code"], c["branch"])
+        if key in seen_col_br:
+            continue
+        seen_col_br.add(key)
+        top_upgrades.append((prob, c))
+        if len(top_upgrades) >= 6:
+            break
+
+    miss_prod = 1.0
+    for prob, _ in top_upgrades[:5]:
+        miss_prod *= (1.0 - min(0.85, prob / 100.0))
+    combined_upgrade_prob = round((1.0 - miss_prod) * 100.0, 1) if top_upgrades else 6.0
+
+    if combined_upgrade_prob >= 55.0:
+        verdict = "FLOAT (BETTERMENT) STRONGLY RECOMMENDED"
+        rationale = "High empirical Round 1 → Round 4 cutoff relaxation gives you strong upgrade momentum while keeping your current allotment 100% protected."
+    elif combined_upgrade_prob >= 22.0:
+        verdict = "CALCULATED FLOAT (HOLD SEAT & COMPETE IN R2–R4)"
+        rationale = "Selecting 'Not Freeze (Betterment)' after paying the ₹1,000 Seat Acceptance Fee carries zero downside — you only lose your current seat if a higher preference is allotted."
+    else:
+        verdict = "FREEZE OR SELECTIVE DREAM-ONLY FLOAT"
+        rationale = "Your current seat is already near the top ceiling for your rank band; only float if you place strictly dream campuses above it."
+
+    score_badge = (
+        f"**{stu_pct:.2f}%ile** (Est. Rank **#{stu_rnk:,}**)"
+        + (" *(baseline estimate — reply with your exact %ile to refine)*" if assumed_score else "")
+    )
+    lines = [
+        f"### CAP Freeze vs Float Decision Analysis — **{verdict}**",
+        f"- **Profile:** {score_badge} • **Category:** `{cat}` • **Combined R2→R4 Upgrade Probability:** **{combined_upgrade_prob:.1f}%**",
+    ]
+    if baseline:
+        b_med = f" • Median **₹{baseline['nirf_median_lpa']}L**" if baseline.get("nirf_median_lpa") else ""
+        lines.append(
+            f"- **Current / R1 Anchor Seat:** **{baseline['college_name'].split(',')[0]}** (`{baseline['college_code']}`) — *{baseline['branch']}* (R1 `{baseline['r1_percentile']:.2f}%` → R4 `{baseline['r4_percentile']:.2f}%`{b_med})"
+        )
+    lines.append(f"- **Strategic Verdict:** {rationale}")
+    lines.append(
+        "- **Critical Rule:** Never put a backup choice *above* your current seat in Round 2/3, and remember Preference **#1 auto-freezes** if allotted."
+    )
+    lines.append("")
+
+    if top_upgrades:
+        lines.extend(
+            [
+                f"#### Strictly Superior Betterment Targets (CAP {latest_year} R1 → R4 Trajectory)",
+                "| Upgrade College & Branch | R1 → R4 Cutoff | R4 Upgrade Odds | Median CTC | Est. Net Fee / Yr |",
+                "| :--- | :---: | :---: | :---: | :---: |",
+            ]
+        )
+        for prob, c in top_upgrades:
+            cname = c["college_name"].split(",")[0][:26]
+            med = f"₹{c['nirf_median_lpa']}L" if c.get("nirf_median_lpa") else "—"
+            nf = _fmt_inr(c.get("net_annual_fee_inr")) if c.get("net_annual_fee_inr") else "Check FRA"
+            tfws_tag = " *(TFWS)*" if c.get("is_tfws") else ""
+            lines.append(
+                f"| [{cname}](/college/{c['college_code']}) — {c['branch'][:24]}{tfws_tag} | `{c['r1_percentile']:.2f}%` → **`{c['r4_percentile']:.2f}%`** | **{prob:.1f}%** | {med} | {nf} |"
+            )
+
+    cards: List[Dict[str, Any]] = []
+    card_codes: List[str] = []
+    if baseline:
+        card_codes.append(baseline["college_code"])
+    for _, c in top_upgrades:
+        if c["college_code"] not in card_codes:
+            card_codes.append(c["college_code"])
+        if len(card_codes) >= 3:
+            break
+    for code in card_codes[:3]:
+        b = _build_mh_college_bundle(code, db, index, cat)
+        if b:
+            cards.append(_clean_card(_mh_college_card(b)))
+
+    nav_links = [
+        {"label": "Open Pro R1→R4 Round Simulator", "href": "/pro-command"},
+        {"label": "Check Betterment Cutoff Drops", "href": "/betterment"},
+        {"label": "Build Zero-Mistake Option Form", "href": "/option-form"},
+    ]
+    follow_ups = [
+        f"What are my ACAP spot round chances at {stu_pct:.1f} percentile {cat}?",
+        f"What colleges can I get at {stu_pct:.1f} percentile {cat} in Pune?",
+        "Explain CAP Auto-Freeze, Betterment fee & Round 1 to 4 rules",
+    ]
+    return "\n".join(lines), cards, nav_links, follow_ups
+
+
+def _handle_acap_ils_sniper_chat(
+    pct: Optional[float],
+    rnk: Optional[int],
+    cat: str,
+    user_text: str,
+    cities: List[str],
+    branch_kws: List[str],
+    db: Session,
+    index: Dict[str, Any],
+) -> Tuple[str, List[Dict[str, Any]], List[Dict[str, str]], List[str]]:
+    scale = get_rank_scale(db)
+    stu_pct = pct if pct is not None else scale.rank_to_pct(scale.latest_year, rnk)
+    stu_rnk = int(round(rnk if rnk is not None else scale.pct_to_rank(scale.latest_year, stu_pct)))
+
+    low = user_text.lower()
+    is_female = bool(re.search(r"\b(girl|female|ladies|woman|women|daughter)\b", low)) or cat.upper().startswith("L")
+    gender_str = "female" if is_female else "male"
+
+    courses, _, _ = _build_course_trajectories(
+        db,
+        req_cat=cat,
+        gender=gender_str,
+        income_below_8l=True,
+        cities=cities or None,
+    )
+
+    cap_realistic = [
+        c
+        for c in courses
+        if _logistic_prob(stu_rnk, c["r4_rank"], c["sigma"]) >= 55.0
+        and c.get("nirf_median_lpa")
+    ]
+    cap_realistic.sort(
+        key=lambda c: (float(c.get("nirf_median_lpa") or 0.0), float(c["r4_percentile"])),
+        reverse=True,
+    )
+    cap_anchor = cap_realistic[0] if cap_realistic else None
+    base_4yr_fee = int(cap_anchor["four_year_net_fee_inr"]) if (cap_anchor and cap_anchor.get("four_year_net_fee_inr")) else 260000
+    base_lpa = float(cap_anchor["nirf_median_lpa"]) if (cap_anchor and cap_anchor.get("nirf_median_lpa")) else 5.5
+
+    snipe_rows: List[Tuple[float, Dict[str, Any], float, float, int, float, str]] = []
+    seen_keys = set()
+    for c in courses:
+        if c.get("is_tfws"):
+            continue
+        key = (c["college_code"], c["branch"])
+        if key in seen_keys:
+            continue
+        acap_seats = int(c.get("acap_vacant_seats") or 0)
+        ils_seats = int(c.get("ils_seats") or 0)
+        if acap_seats + ils_seats <= 0:
+            continue
+        if branch_kws and not any(kw.lower() in c["branch"].lower() for kw in branch_kws):
+            continue
+
+        ins = VERIFIED_COLLEGE_INSIGHTS.get(c["college_code"])
+        cand_lpa = float(ins["nirf_median_lpa"]) if (ins and ins.get("nirf_median_lpa")) else 0.0
+        if cand_lpa <= base_lpa and float(c["r1_percentile"]) <= stu_pct + 0.2:
+            continue
+
+        expansion = 1.38 + min(0.62, (acap_seats * 1.4 + ils_seats * 0.8) / 160.0)
+        spot_rank = max(float(c["r4_rank"]) + 250.0, float(c["r4_rank"]) * expansion)
+        spot_pct = scale.rank_to_pct(scale.latest_year, spot_rank)
+        spot_prob = _logistic_prob(stu_rnk, spot_rank, float(c["sigma"]) + 0.06)
+        if spot_prob < 8.0:
+            continue
+
+        seen_keys.add(key)
+        open_4yr = int(ins["annual_open_inr"]) * 4 if (ins and ins.get("annual_open_inr")) else base_4yr_fee
+        extra_cost = max(0, open_4yr - base_4yr_fee)
+        lpa_gain = round(cand_lpa - base_lpa, 2) if cand_lpa > 0 else 0.0
+
+        if lpa_gain > 0.4 and extra_cost <= 0:
+            roi_tag = "HIGH ROI SNIPE"
+        elif lpa_gain > 0.5:
+            be_months = int(round((extra_cost / (lpa_gain * 100000.0)) * 12.0))
+            roi_tag = f"Payback ~{be_months} mo" if be_months <= 24 else f"Long Payback ({be_months} mo)"
+        else:
+            roi_tag = "Keep CAP Waiver" if extra_cost > 150000 else "Moderate Spot Backup"
+
+        rank_score = (cand_lpa * 1.6 + float(c["r1_percentile"]) * 0.35) * (0.35 + spot_prob / 100.0)
+        snipe_rows.append((rank_score, c, spot_pct, spot_prob, extra_cost, lpa_gain, roi_tag))
+
+    snipe_rows.sort(key=lambda x: -x[0])
+    top_snipes = snipe_rows[:8]
+
+    city_label = f" in **{', '.join(cities)}**" if cities else ""
+    lines = [
+        f"### 2026–27 ACAP Spot & 20% ILS Sniper Analysis{city_label}",
+        f"- **Your Score:** **{stu_pct:.2f}%ile** (Rank **#{stu_rnk:,}**) • **Category:** `{cat}`",
+    ]
+    if cap_anchor:
+        lines.append(
+            f"- **CAP Scholarship Baseline:** **{cap_anchor['college_name'].split(',')[0]}** (*{cap_anchor['branch'][:28]}*) — 4-Yr Net Fee **{_fmt_inr(base_4yr_fee)}** ({cap_anchor.get('fee_scheme') or 'CAP Fee'}) • Median **₹{base_lpa}L**"
+        )
+    lines.append(
+        "- **Scholarship Forfeiture Warning:** ACAP Spot & 20% ILS admissions **do not receive MahaDBT category/EBC/Girls tuition waivers** (full standard Open fee applies). Only snipe when median package gain pays back the forfeited scholarship quickly."
+    )
+    lines.append("")
+
+    if top_snipes:
+        lines.extend(
+            [
+                "| Target College & Branch | 2026 ACAP / ILS Seats | Est. Spot Cutoff & Odds | Extra 4-Yr Cost | Package Gain | Break-Even Verdict |",
+                "| :--- | :---: | :---: | :---: | :---: | :---: |",
+            ]
+        )
+        for _, c, s_pct, s_prob, extra_cost, lpa_gain, roi_tag in top_snipes:
+            cname = c["college_name"].split(",")[0][:24]
+            seats_txt = f"**{int(c.get('acap_vacant_seats') or 0)}** ACAP / {int(c.get('ils_seats') or 0)} ILS"
+            gain_txt = f"+₹{lpa_gain:.1f}L/yr" if lpa_gain > 0 else "—"
+            extra_txt = f"+{_fmt_inr(extra_cost)}" if extra_cost > 0 else "₹0 extra"
+            lines.append(
+                f"| [{cname}](/college/{c['college_code']}) — {c['branch'][:22]} | {seats_txt} | ~`{s_pct:.2f}%` (**{s_prob:.0f}%**) | {extra_txt} | {gain_txt} | **{roi_tag}** |"
+            )
+    else:
+        lines.append(
+            "No higher-tier ACAP/ILS targets matched that exact filter — try removing city/branch restrictions or opening the full **Pro Strategy Lab**."
+        )
+
+    cards: List[Dict[str, Any]] = []
+    seen_c = set()
+    for _, c, *_ in top_snipes:
+        if c["college_code"] in seen_c:
+            continue
+        seen_c.add(c["college_code"])
+        b = _build_mh_college_bundle(c["college_code"], db, index, cat)
+        if b:
+            cards.append(_clean_card(_mh_college_card(b)))
+        if len(cards) >= 3:
+            break
+
+    nav_links = [
+        {"label": "Open ACAP/ILS Sniper in Pro Lab", "href": "/pro-command"},
+        {"label": "View All 42,842 ACAP Vacant Seats", "href": "/betterment"},
+        {"label": "Calculate Net Fee & Waivers", "href": "/roi-finder"},
+    ]
+    follow_ups = [
+        f"Should I freeze or float at {stu_pct:.1f} percentile {cat}?",
+        f"What CAP Round 1 colleges can I get at {stu_pct:.1f} percentile {cat}?",
+        "Explain difference between CAP rounds, ACAP spot round, and 20% ILS seats",
+    ]
+    return "\n".join(lines), cards, nav_links, follow_ups
+
+
+def _format_cross_board_comparison(
+    mh_codes: List[str],
+    india_hits: List[Dict[str, Any]],
+    user_text: str,
+    cat: str,
+    db: Session,
+    index: Dict[str, Any],
+) -> Tuple[str, List[Dict[str, Any]], List[Dict[str, str]], List[str]]:
+    mh_bundles = [b for code in mh_codes[:2] if (b := _build_mh_college_bundle(code, db, index, cat))]
+    j_items = india_hits[:2]
+
+    conn = _get_india_conn()
+    j_cs_ranks: Dict[str, str] = {}
+    try:
+        for hit in j_items:
+            if hit.get("source") == "josaa":
+                row = conn.execute(
+                    """
+                    SELECT branch_name, closing_rank, quota, year
+                    FROM josaa_cutoffs
+                    WHERE institute_id = ? AND category = 'OPEN' AND gender = 'Gender-Neutral'
+                    ORDER BY year DESC, round_number DESC, closing_rank ASC
+                    LIMIT 1
+                    """,
+                    (hit["id"],),
+                ).fetchone()
+                if row:
+                    j_cs_ranks[hit["code"]] = f"CRL **#{row['closing_rank']:,}** (`{row['quota']}`, {row['year']})"
+    finally:
+        conn.close()
+
+    col_headers: List[str] = []
+    board_row: List[str] = []
+    nirf_row: List[str] = []
+    fee_row: List[str] = []
+    waiver_row: List[str] = []
+    pkg_row: List[str] = []
+    cutoff_row: List[str] = []
+    cards: List[Dict[str, Any]] = []
+
+    for hit in j_items:
+        title = (hit.get("name") or hit.get("institute_name") or "Institute").split(",")[0][:26]
+        itype = hit.get("institute_type") or "Central"
+        col_headers.append(f"{title} ({itype})")
+        board_row.append(f"JoSAA / CSAB ({(hit.get('exam_type') or 'JEE').replace('_', ' ')})")
+        nirf_row.append(f"**#{hit['nirf_rank']}**" if hit.get("nirf_rank") else "—")
+        w_std = compute_central_tuition_waiver(itype, "OPEN", "above_5l")
+        w_mid = compute_central_tuition_waiver(itype, "OPEN", "1l_to_5l")
+        fee_row.append(
+            f"**{_fmt_inr(w_std['statutory_annual_tuition_inr'])}/yr** tuition"
+            if w_std.get("statutory_annual_tuition_inr")
+            else "Statutory MoE Fee"
+        )
+        waiver_row.append(
+            f"₹0 (<₹1L or SC/ST) • {_fmt_inr(w_mid.get('net_annual_tuition_inr'))}/yr (₹1L–5L)"
+            if w_mid.get("net_annual_tuition_inr")
+            else "MoE Income Waiver"
+        )
+        pkg_row.append("Check NIRF 2025 PDF")
+        cutoff_row.append(j_cs_ranks.get(hit.get("code", ""), "JoSAA CRL Rank"))
+        gmaps = f"https://www.google.com/maps/search/?api=1&query={hit.get('lat')},{hit.get('lng')}"
+        cards.append(
+            _clean_card(
+                {
+                    "type": "josaa_institute",
+                    "code": hit.get("code") or hit.get("nirf_id") or "JOSAA",
+                    "title": hit.get("name") or hit.get("institute_name"),
+                    "subtitle": f"{itype} • {hit.get('city')}, {hit.get('state')}",
+                    "href": "/all-india",
+                    "google_maps_url": gmaps,
+                    "official_website": hit.get("nirf_pdf_url") or hit.get("pdf_url") or OFFICIAL_INDIA_SOURCES["josaa_portal"],
+                    "metrics": [
+                        {"label": "NIRF 2025", "value": f"#{hit['nirf_rank']}"} if hit.get("nirf_rank") else None,
+                        {"label": "Board", "value": "JoSAA / JEE"},
+                    ],
+                }
+            )
+        )
+
+    for b in mh_bundles:
+        ins = b["insights"] or {}
+        col_headers.append(f"{b['college_name'].split(',')[0][:24]} (`{b['college_code']}`)")
+        board_row.append("Maharashtra CAP (MHT-CET / JEE AI)")
+        nirf_row.append(f"**#{b['nirf']['nirf_rank']}**" if b.get("nirf") else "State Tier-1")
+        fee_row.append(f"**{_fmt_inr(ins.get('annual_open_inr'))}/yr**" if ins.get("annual_open_inr") else "FRA Approved")
+        if ins.get("annual_open_inr"):
+            ebc_net, _ = _compute_mh_net_fee(ins["annual_open_inr"], "GOBCS", "male", True)
+            girl_net, _ = _compute_mh_net_fee(ins["annual_open_inr"], "LOPENS", "female", True)
+            waiver_row.append(f"EBC/OBC: {_fmt_inr(ebc_net)}/yr • Girls/TFWS: {_fmt_inr(girl_net)}/yr")
+        else:
+            waiver_row.append("MahaDBT 50%–100% Tuition Waiver")
+        pkg_row.append(
+            f"**₹{ins['nirf_median_lpa']}L** med / ₹{ins.get('highest_lpa', '—')}L max"
+            if ins.get("nirf_median_lpa")
+            else "—"
+        )
+        top_cut = b["branch_cutoffs"][0] if b["branch_cutoffs"] else None
+        cutoff_row.append(
+            f"**{top_cut['percentile']:.2f}%ile** (`{top_cut['category']}`)" if top_cut else "—"
+        )
+        cards.append(_clean_card(_mh_college_card(b)))
+
+    lines = [
+        "### Cross-Board Comparison: All-India JoSAA vs Maharashtra CAP",
+        "",
+        "| Parameter | " + " | ".join(col_headers) + " |",
+        "| :--- | " + " | ".join([":---"] * len(col_headers)) + " |",
+        "| **Counselling & Exam** | " + " | ".join(board_row) + " |",
+        "| **MoE NIRF 2025 Rank** | " + " | ".join(nirf_row) + " |",
+        "| **Standard Annual Fee** | " + " | ".join(fee_row) + " |",
+        "| **Scholarship / Net Fee** | " + " | ".join(waiver_row) + " |",
+        "| **Verified Placements** | " + " | ".join(pkg_row) + " |",
+        "| **Top Closing Cutoff** | " + " | ".join(cutoff_row) + " |",
+        "",
+        "- **5-Year Wealth Arbitrage Tip:** Compare your **4-year net fee + hostel outlay** against **first-year median CTC** across both JoSAA (MoE income waivers) and Maharashtra CAP (TFWS / Girls 100% / EBC 50% waivers) inside the **[Pro Strategy Lab](/pro-command)**.",
+    ]
+
+    nav_links = [
+        {"label": "JoSAA vs CAP 5-Yr Wealth Matrix", "href": "/pro-command"},
+        {"label": "All-India JoSAA Predictor", "href": "/all-india"},
+        {"label": "Maharashtra College Comparator", "href": "/compare"},
+    ]
+    follow_ups = [
+        f"Tell me everything about {mh_bundles[0]['college_code']} cutoffs & placements" if mh_bundles else "Tell me about COEP Pune",
+        "Explain Central MoE vs Maharashtra MahaDBT tuition waivers",
+        "Show NIRF 2025 Top 15 Engineering Institutes in India",
+    ]
+    return "\n".join(lines), cards[:4], nav_links, follow_ups
+
+
 def _handle_cap_guide_or_scholarships(user_text: str) -> Tuple[str, List[Dict[str, Any]], List[Dict[str, str]], List[str]]:
     low = user_text.lower()
     lines: List[str] = []
@@ -2314,16 +3044,18 @@ def _synthesize_with_llm(
     provider, model = provider_info
 
     system_prompt = (
-        "You are CAP Compass AI Counsellor, the official intelligent assistant for the CAP Compass "
-        "engineering admission platform (built by Arsh Shaikh).\n"
-        "CRITICAL GROUNDING RULES:\n"
-        "1. Answer using ONLY the VERIFIED LIVE PLATFORM DATA provided below. NEVER invent or guess "
+        "You are CAP Compass AI Counsellor, the official admission intelligence assistant for CAP Compass "
+        "(built by Arsh Shaikh).\n"
+        "CRITICAL GROUNDING & ACCURACY RULES:\n"
+        "1. Answer using ONLY the VERIFIED LIVE PLATFORM DATA provided below. NEVER invent, extrapolate, or guess "
         "college fees, placement packages, cutoff percentiles/ranks, seat counts, coordinates, or URLs.\n"
-        "2. Preserve exact numbers (₹ fees, LPA packages, %ile cutoffs, ranks, DTE codes, intake seats) "
-        "and keep useful Markdown links and tables clean and easy to scan.\n"
-        "3. Be concise, warm, student-friendly, and structured with clear headings/bullets/tables.\n\n"
+        "2. Start with a crisp 1-2 sentence executive takeaway answering the student's exact question, then preserve "
+        "exact figures (₹ fees, net scholarship fees, LPA packages, %ile cutoffs, CRL/State ranks, DTE codes, "
+        "2026–27 intake & ACAP seats) in clean Markdown tables and bullet points.\n"
+        "3. Preserve internal Markdown links (such as `/college/6006` or `/pro-command`) and remind students that "
+        "historical cutoffs are decision intelligence rather than a guaranteed allotment.\n\n"
         "=== VERIFIED LIVE PLATFORM DATA ===\n"
-        f"{grounded_context[:12000]}"
+        f"{grounded_context[:13500]}"
     )
 
     trimmed_hist = [
@@ -2592,7 +3324,10 @@ def get_ai_status_and_quota(
             "maharashtra_colleges": len(index["mh_colleges"]),
             "maharashtra_cutoff_records": index["total_mh_records"],
             "verified_placement_fee_profiles": len(VERIFIED_COLLEGE_INSIGHTS),
+            "verified_recruiters_indexed": len(index["recruiter_map"]),
             "seat_matrix_courses_2026": index["seat_matrix_courses_count"],
+            "seat_matrix_total_intake_2026": index["seat_matrix_total_intake"],
+            "seat_matrix_total_acap_2026": index["seat_matrix_total_acap"],
             "josaa_central_institutes": len(index["josaa_insts"]),
             "josaa_cutoff_records": index["total_josaa_records"],
             "nirf_2025_rankings": len(index["nirf_insts"]),
@@ -2622,6 +3357,7 @@ def ai_counsellor_chat(
     db: Session = Depends(get_db),
     app_db: Session = Depends(get_app_db),
 ):
+    t0 = time.perf_counter()
     raw_msg = sanitize_text(req.message, max_len=1500)
     if not raw_msg:
         raise HTTPException(status_code=400, detail="Please enter a non-empty question.")
@@ -2691,6 +3427,7 @@ def ai_counsellor_chat(
 
     mh_codes = _extract_mh_colleges(raw_msg, index, max_hits=4)
     india_hits = _extract_india_institutes(raw_msg, index, max_hits=4)
+    rec_hits = _extract_recruiters(raw_msg, index)
 
     # Multi-turn pronoun / page-context resolution ("what about its fees?", "location here?", "compare them")
     pronoun_followup = bool(
@@ -2717,6 +3454,48 @@ def ai_counsellor_chat(
                     india_hits = hi
                     break
 
+    # Multi-turn student score/category memory ("What about Mumbai?", "Can I get VJTI?", "Should I freeze or float?")
+    score_followup_trigger = (
+        (
+            not mh_codes
+            and not india_hits
+            and bool(
+                re.search(
+                    r"\b(what about|how about|and in|and for|instead|can i get|my chances|chances|predict|eligible|my score|spot\s*round|acap|ils|freeze|float|betterment)\b",
+                    low,
+                )
+            )
+        )
+        or (
+            bool(mh_codes)
+            and bool(
+                re.search(
+                    r"\b(can i get|will i get|my chances|my score|am i eligible|should i freeze|should i float|freeze\s*(?:or|vs\.?|versus)\s*float|allotted)\b",
+                    low,
+                )
+            )
+        )
+    )
+    if pct is None and rnk is None and score_followup_trigger:
+        for h in reversed(effective_history):
+            if h.role != "user":
+                continue
+            h_pct, h_rnk = _extract_score(h.content)
+            if h_pct is not None or h_rnk is not None:
+                pct, rnk = h_pct, h_rnk
+                if requested_cat == ctx_cat:
+                    requested_cat = _extract_mh_category(h.content, default=requested_cat)
+                if not branch_slug and not branch_kws:
+                    b_s, b_k = _extract_branch_query(h.content)
+                    if b_s or b_k:
+                        branch_slug, branch_kws = b_s, b_k
+                break
+        if pct is None and rnk is None and req.context and req.context.saved_score:
+            if (req.context.saved_input_type or "").lower() == "rank":
+                rnk = int(round(req.context.saved_score))
+            else:
+                pct = float(req.context.saved_score)
+
     # Intent routing priority
     intent = "general"
     reply = ""
@@ -2728,6 +3507,12 @@ def ai_counsellor_chat(
         re.match(r"^(hi|hello|hey|hii|namaste|good morning|good evening|good afternoon|yo|help|start)[\s!?.]*$", low)
     )
     is_compare = bool(re.search(r"\b(vs|versus|compare|comparison|better than|or)\b", low))
+    is_freeze_float_live = bool(
+        re.search(
+            r"\b(freeze\s*(?:or|vs\.?|versus)\s*float|should\s+i\s+(?:freeze|float)|got\s+allotted|allotted)\b",
+            low,
+        )
+    ) and (pct is not None or rnk is not None or bool(mh_codes))
     is_josaa_query = bool(
         re.search(r"\b(josaa|csab|jee\s*main|jee\s*adv|jee\s*advanced|\biit\b|\biits\b|\bnit\b|\bnits\b|\biiit\b|\biiits\b|\bgfti\b|\bgftis\b)\b", low)
     )
@@ -2762,6 +3547,32 @@ def ai_counsellor_chat(
         reply = (
             "Hello! I'm the **CAP Compass AI Counsellor** — connected live to **every single college, package, fee, GPS location, 2023–2026 cutoff, 2026–27 seat matrix, JoSAA/NIRF record, and 8-semester syllabus** on this website.\n\n"
             + reply
+        )
+    elif is_freeze_float_live:
+        intent = "freeze_vs_float"
+        reply, cards, nav_links, follow_ups = _handle_freeze_vs_float(
+            pct,
+            rnk,
+            requested_cat,
+            raw_msg,
+            mh_codes[0] if mh_codes else None,
+            cities,
+            branch_kws,
+            db,
+            index,
+        )
+    elif is_compare and mh_codes and india_hits:
+        intent = "cross_board_compare"
+        reply, cards, nav_links, follow_ups = _format_cross_board_comparison(
+            mh_codes, india_hits, raw_msg, requested_cat, db, index
+        )
+    elif rec_hits and not mh_codes and not india_hits and pct is None and rnk is None:
+        intent = "recruiter_search"
+        reply, cards, nav_links, follow_ups = _handle_recruiter_search(rec_hits, cities, db, index)
+    elif is_spot_query and (pct is not None or rnk is not None):
+        intent = "acap_ils_sniper"
+        reply, cards, nav_links, follow_ups = _handle_acap_ils_sniper_chat(
+            pct, rnk, requested_cat, raw_msg, cities, branch_kws, db, index
         )
     elif india_hits and not (is_predict_query and (pct is not None or rnk is not None)) and (is_josaa_query or not mh_codes):
         intent = "josaa_institute_detail"
@@ -2934,6 +3745,58 @@ def ai_counsellor_chat(
             mode = "hybrid_llm"
 
     quota_after = _record_usage(actor_key, tier, prompt_tokens, completion_tokens, app_db)
+    latency_ms = max(1, int(round((time.perf_counter() - t0) * 1000)))
+
+    sources: List[str] = []
+    if intent in (
+        "college_detail",
+        "college_compare",
+        "college_chance",
+        "mhtcet_predict",
+        "freeze_vs_float",
+        "acap_ils_sniper",
+        "cross_board_compare",
+        "best_roi",
+        "low_fees",
+        "top_packages",
+        "womens_colleges",
+        "minority_colleges",
+        "govt_colleges",
+        "city_colleges",
+        "rank_convert",
+    ):
+        sources.append("State CET Cell CAP Cutoffs (2023–2026 • 198,336 records)")
+    if intent in (
+        "college_detail",
+        "college_compare",
+        "college_chance",
+        "spot_vacancies",
+        "acap_ils_sniper",
+        "freeze_vs_float",
+    ):
+        sources.append("A.Y. 2026–27 Official Seat Matrix & ACAP Vacancy PDF")
+    if intent in (
+        "college_detail",
+        "college_compare",
+        "college_chance",
+        "recruiter_search",
+        "best_roi",
+        "low_fees",
+        "top_packages",
+        "acap_ils_sniper",
+        "cross_board_compare",
+    ):
+        sources.append("MoE NIRF 2025 & FRA Verified Fee/Placement Filings")
+    if intent in ("josaa_institute_detail", "josaa_predict", "nirf_ranking", "cross_board_compare"):
+        sources.append("JoSAA / CSAB Official Cutoffs (67,442 records • 130 institutes)")
+    if intent == "branch_syllabus":
+        sources.append("AICTE / SPPU / MU / DBATU 8-Semester Curriculum Catalog")
+    if intent in ("cap_guide", "acap_ils_sniper", "cross_board_compare"):
+        sources.append("MahaDBT & Maharashtra Higher/Technical Education GRs")
+    if intent == "state_portals":
+        sources.append("Official 28 States/UTs Engineering Counselling Directory")
+    if not sources:
+        sources.append("CAP Compass Verified Live Admission Knowledge Base")
 
     return {
         "reply": reply,
@@ -2944,5 +3807,8 @@ def ai_counsellor_chat(
         "cards": cards,
         "links": nav_links,
         "follow_ups": follow_ups[:4],
+        "sources": sources,
+        "latency_ms": latency_ms,
+        "confidence": "hybrid_llm" if mode == "hybrid_llm" else "verified_rag",
         "quota": quota_after,
     }
