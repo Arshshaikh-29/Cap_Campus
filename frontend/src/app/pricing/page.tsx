@@ -101,6 +101,30 @@ export default function PricingPage() {
           </p>
         </div>
 
+        {/* Core Paid USP Showcase Banner */}
+        <div className="rounded-3xl bg-gradient-to-br from-[#172554] to-[#312E81] text-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-md">
+          <div className="space-y-2 max-w-3xl">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+              <Crown size={13} /> Our Core Paid USP — Pro Strategy Lab
+            </div>
+            <h2 className="text-xl sm:text-2xl font-extrabold">
+              Make ₹10 Lakh+ Career Decisions Backed by Real Round-Wise Math
+            </h2>
+            <p className="text-xs sm:text-sm text-indigo-100/90 leading-relaxed">
+              Includes{" "}
+              <strong className="text-white">Round 1→4 Simulator &amp; Freeze/Float Advisor</strong>,{" "}
+              <strong className="text-white">ACAP/ILS Spot Sniper &amp; Scholarship Break-Even</strong>, and{" "}
+              <strong className="text-white">JoSAA vs. CAP 5-Year Wealth Matrix &amp; Printable PDF Dossier</strong>.
+            </p>
+          </div>
+          <Link
+            href="/pro-command"
+            className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-2xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-bold text-xs sm:text-sm shrink-0 shadow-sm transition-colors"
+          >
+            Launch Live Preview <ArrowRight size={15} />
+          </Link>
+        </div>
+
         {/* 3-Tier Pricing Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
           {(["free", "pro", "vip"] as const).map((tierId) => {

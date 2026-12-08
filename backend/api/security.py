@@ -726,6 +726,7 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         ("/api/india/audit-choices", {"POST"}, 30, 60),
         ("/api/india/round-drops", {"POST"}, 30, 60),
         ("/api/india/compare", {"POST"}, 35, 60),
+        ("/api/pro/", {"POST"}, 35, 60),
         ("/api/ai/chat", {"POST"}, 25, 60),
         ("/api/ai/quota", {"GET"}, 60, 60),
         ("/api/admin/", {"GET", "POST"}, 60, 60),

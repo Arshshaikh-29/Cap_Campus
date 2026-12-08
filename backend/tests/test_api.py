@@ -2612,6 +2612,7 @@ def test_login_required_for_all_features(monkeypatch):
         ("/api/predict", {"category": "GOPENS", "percentile": 98.0}),
         ("/api/compare", {"college_codes": ["6006", "3012"], "category": "GOPENS"}),
         ("/api/india/predict", {"exam": "JEE_MAIN", "input_mode": "percentile", "percentile": 98.0}),
+        ("/api/pro/round-simulator", {"percentile": 97.5, "category": "GOPENS"}),
         ("/api/ai/chat", {"message": "Tell me about COEP"}),
     ]
     for path, body in protected_posts:
@@ -2910,5 +2911,223 @@ def test_admin_suspend_and_reactivate_sends_gmail_notification(monkeypatch):
             db.commit()
         finally:
             db.close()
+
+
+def test_pro_strategy_command_center_usp_engines(monkeypatch):
+    import uuid
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import PaymentOrder, UserAccount
+    from backend.api.security import issue_entitlement_token, issue_user_token
+
+    monkeypatch.setenv("CAP_DISABLE_RATE_LIMIT", "1")
+
+    uid = uuid.uuid4().hex[:8]
+    email_a = f"pro_usp_a_{uid}@gmail.com"
+    email_b = f"free_usp_b_{uid}@gmail.com"
+    email_vip = f"vip_usp_{uid}@gmail.com"
+    pro_key = f"CAP-PRO-{uuid.uuid4().hex[:12].upper()}"
+    vip_key = f"CAP-VIP-{uuid.uuid4().hex[:12].upper()}"
+
+    db = AppSessionLocal()
+    ua_id = ub_id = uv_id = oa_id = ov_id = None
+    try:
+        ua = UserAccount(
+            google_sub=f"sub_usp_a_{uid}",
+            email=email_a,
+            full_name="Pro Student Alpha",
+            role="student",
+            is_active=True,
+            token_version=1,
+        )
+        ub = UserAccount(
+            google_sub=f"sub_usp_b_{uid}",
+            email=email_b,
+            full_name="Free Student Beta",
+            role="student",
+            is_active=True,
+            token_version=1,
+        )
+        uv = UserAccount(
+            google_sub=f"sub_usp_v_{uid}",
+            email=email_vip,
+            full_name="VIP Student Gamma",
+            role="student",
+            is_active=True,
+            token_version=1,
+        )
+        oa = PaymentOrder(
+            access_key=pro_key,
+            full_name="Pro Student Alpha",
+            phone="9876543210",
+            email=email_a,
+            plan="pro",
+            amount_inr=199,
+            utr_number=f"USPPRO{uid.upper()}",
+            status="approved",
+        )
+        ov = PaymentOrder(
+            access_key=vip_key,
+            full_name="VIP Student Gamma",
+            phone="9876543211",
+            email=email_vip,
+            plan="vip",
+            amount_inr=499,
+            utr_number=f"USPVIP{uid.upper()}",
+            status="approved",
+        )
+        db.add_all([ua, ub, uv, oa, ov])
+        db.commit()
+        for obj in (ua, ub, uv, oa, ov):
+            db.refresh(obj)
+        ua_id, ub_id, uv_id = ua.id, ub.id, uv.id
+        oa_id, ov_id = oa.id, ov.id
+    finally:
+        db.close()
+
+    tok_a = issue_user_token(ua_id, email_a, role="student", token_version=1)
+    tok_b = issue_user_token(ub_id, email_b, role="student", token_version=1)
+    tok_v = issue_user_token(uv_id, email_vip, role="student", token_version=1)
+    ent_pro = issue_entitlement_token(pro_key, "pro", owner_email=email_a)
+    ent_vip = issue_entitlement_token(vip_key, "vip", owner_email=email_vip)
+
+    hdr_free = {"Authorization": f"Bearer {tok_b}"}
+    hdr_forged = {
+        "Authorization": f"Bearer {tok_b}",
+        "X-Entitlement-Token": "v1.forged.signature",
+    }
+    hdr_stolen = {
+        "Authorization": f"Bearer {tok_b}",
+        "X-Entitlement-Token": ent_pro,
+    }
+    hdr_pro = {
+        "Authorization": f"Bearer {tok_a}",
+        "X-Entitlement-Token": ent_pro,
+    }
+    hdr_vip = {
+        "Authorization": f"Bearer {tok_v}",
+        "X-Entitlement-Token": ent_vip,
+    }
+
+    try:
+        # 1. Round Simulator & Freeze-vs-Float Advisor
+        sim_payload = {
+            "percentile": 97.6,
+            "category": "GOPENS",
+            "gender": "male",
+            "income_below_8l": True,
+            "current_allotted_college_code": "6175",
+            "current_round": 1,
+        }
+        r_sim_free = client.post("/api/pro/round-simulator", headers=hdr_free, json=sim_payload)
+        assert r_sim_free.status_code == 200
+        sf = r_sim_free.json()
+        assert sf["is_pro"] is False
+        assert len(sf["round_trajectory"]) == 4
+        assert sf["round_trajectory"][0]["locked"] is False
+        assert all(sf["round_trajectory"][i]["locked"] is True for i in (1, 2, 3))
+        assert "college_code" not in sf["round_trajectory"][1]
+        assert len(sf["freeze_float_advisor"]["safe_betterment_option_list"]) <= 2
+
+        # Forged & Cross-Email Stolen Pro token stay strictly Free
+        assert client.post("/api/pro/round-simulator", headers=hdr_forged, json=sim_payload).json()["is_pro"] is False
+        assert client.post("/api/pro/round-simulator", headers=hdr_stolen, json=sim_payload).json()["is_pro"] is False
+
+        r_sim_pro = client.post("/api/pro/round-simulator", headers=hdr_pro, json=sim_payload)
+        assert r_sim_pro.status_code == 200
+        sp = r_sim_pro.json()
+        assert sp["is_pro"] is True
+        assert all(step["locked"] is False and "college_code" in step for step in sp["round_trajectory"])
+        ff = sp["freeze_float_advisor"]
+        assert ff["custom_anchor_matched"] is True
+        assert ff["verdict"] in ("FLOAT_STRONGLY_RECOMMENDED", "FLOAT_CALCULATED_SHOT", "FREEZE_RECOMMENDED")
+        anchor_r1 = ff["anchor_seat"]["r1_percentile"]
+        for opt in ff["safe_betterment_option_list"]:
+            assert opt["prob_r1"] <= opt["prob_r2"] <= opt["prob_r3"] <= opt["prob_r4"]
+            assert opt["r1_percentile"] >= anchor_r1 or opt["is_tfws"] is True
+
+        # 2. ACAP Spot & 20% ILS Sniper + Scholarship Break-Even
+        snipe_payload = {
+            "percentile": 98.1,
+            "category": "GOBCS",
+            "gender": "male",
+            "income_below_8l": True,
+            "mode": "both",
+        }
+        r_snipe_free = client.post("/api/pro/acap-ils-sniper", headers=hdr_free, json=snipe_payload)
+        assert r_snipe_free.status_code == 200
+        snf = r_snipe_free.json()
+        assert snf["is_pro"] is False
+        assert snf["best_cap_anchor"]["four_year_net_fee_inr"] > 0
+        assert len(snf["targets"]) <= 2
+        for lt in snf["locked_teasers"]:
+            assert "college_name" not in lt and "college_code" not in lt and "choice_code" not in lt
+
+        r_snipe_pro = client.post("/api/pro/acap-ils-sniper", headers=hdr_pro, json=snipe_payload)
+        assert r_snipe_pro.status_code == 200
+        snp = r_snipe_pro.json()
+        assert snp["is_pro"] is True
+        assert snp["summary"]["locked_count"] == 0
+        assert len(snp["targets"]) > 2
+        for tgt in snp["targets"]:
+            assert tgt["acap_vacant_seats"] > 0 or tgt["ils_seats"] > 0
+
+        # 3. Dual-Board JoSAA vs CAP 5-Year Wealth Matrix & Strategy Dossier
+        mat_payload = {
+            "mhtcet_percentile": 98.4,
+            "jee_main_percentile": 97.6,
+            "mhtcet_category": "GOPENS",
+            "josaa_category": "OPEN",
+            "gender": "male",
+            "home_state": "Maharashtra",
+            "home_city": "Pune",
+            "family_income_lakhs": 4.2,
+            "preferred_branch_group": "cs_it_ai",
+        }
+        r_mat_free = client.post("/api/pro/cross-counselling-matrix", headers=hdr_free, json=mat_payload)
+        assert r_mat_free.status_code == 200
+        mf = r_mat_free.json()
+        assert mf["is_pro"] is False
+        assert mf["dossier_unlocked"] is False
+        assert mf["vip_mentor_dispatch_unlocked"] is False
+        assert len(mf["contenders"]) <= 2
+
+        r_mat_pro = client.post("/api/pro/cross-counselling-matrix", headers=hdr_pro, json=mat_payload)
+        assert r_mat_pro.status_code == 200
+        mp = r_mat_pro.json()
+        assert mp["is_pro"] is True
+        assert mp["dossier_unlocked"] is True
+        assert mp["vip_mentor_dispatch_unlocked"] is False
+        tracks_present = {c["track"] for c in mp["contenders"]}
+        assert "JOSAA_CENTRAL" in tracks_present
+        assert "MHT_CET_CAP" in tracks_present
+        pune_day = [c for c in mp["contenders"] if c["city"].lower() == "pune"]
+        outstation = [c for c in mp["contenders"] if c["city"].lower() != "pune"]
+        if pune_day and outstation:
+            assert pune_day[0]["four_year_living_inr"] < outstation[0]["four_year_living_inr"]
+
+        # VIP unlocks 1-click Mentor WhatsApp Dossier Dispatch
+        r_mat_vip = client.post("/api/pro/cross-counselling-matrix", headers=hdr_vip, json=mat_payload)
+        assert r_mat_vip.status_code == 200
+        mv = r_mat_vip.json()
+        assert mv["tier"] == "vip"
+        assert mv["dossier_unlocked"] is True
+        assert mv["vip_mentor_dispatch_unlocked"] is True
+    finally:
+        db = AppSessionLocal()
+        try:
+            p_ids = [i for i in (oa_id, ov_id) if i is not None]
+            if p_ids:
+                db.query(PaymentOrder).filter(PaymentOrder.id.in_(p_ids)).delete(
+                    synchronize_session=False
+                )
+            u_ids = [i for i in (ua_id, ub_id, uv_id) if i is not None]
+            if u_ids:
+                db.query(UserAccount).filter(UserAccount.id.in_(u_ids)).delete(
+                    synchronize_session=False
+                )
+            db.commit()
+        finally:
+            db.close()
+
 
 

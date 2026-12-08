@@ -78,6 +78,7 @@ from .security import (
 )
 from .all_india import router as all_india_router
 from .ai_assistant import router as ai_router
+from .pro_strategy import router as pro_router
 from .mailer import get_email_delivery_status, send_account_status_email
 from .branch_catalog import (
     BRANCH_CATALOG,
@@ -129,6 +130,7 @@ PLAN_CATALOG = {
 
 app.include_router(all_india_router)
 app.include_router(ai_router)
+app.include_router(pro_router)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,

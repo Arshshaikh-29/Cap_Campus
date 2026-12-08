@@ -15,6 +15,7 @@ import {
   Calculator,
   Compass,
   CreditCard,
+  Crown,
   GitCompare,
   Globe,
   Layers,
@@ -41,6 +42,14 @@ interface QuickItem {
 }
 
 const STATIC_COMMANDS: QuickItem[] = [
+  {
+    id: "pro-command",
+    label: "Pro Strategy Lab & VIP Command Center",
+    sublabel: "CAP R1→R4 Seat Simulator & Freeze/Float Advisor, ACAP/ILS Spot Sniper & JoSAA vs CAP 5-Yr Matrix",
+    href: "/pro-command",
+    badge: "USP",
+    icon: Crown,
+  },
   {
     id: "ai-chat",
     label: "CAP Compass AI Counsellor (Ask Anything)",

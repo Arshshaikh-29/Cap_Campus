@@ -20,6 +20,7 @@ import {
   ChevronRight,
   Compass,
   CreditCard,
+  Crown,
   GitCompare,
   Globe,
   Info,
@@ -125,6 +126,14 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "Admission Tools",
     items: [
+      {
+        href: "/pro-command",
+        label: "Pro Strategy Lab",
+        desc: "R1→R4 sim, Spot sniper & ROI",
+        badge: "USP",
+        icon: Crown,
+        match: (p) => p.startsWith("/pro-command"),
+      },
       {
         href: "/ai-chat",
         label: "AI Counsellor",
@@ -267,6 +276,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
 function getBreadcrumbLabel(pathname: string): { section: string; page: string } {
   if (!pathname || pathname === "/") return { section: "Admission Tools", page: "MHT-CET Predictor" };
   if (pathname.startsWith("/ai-chat")) return { section: "Admission Tools", page: "CAP Compass AI Counsellor" };
+  if (pathname.startsWith("/pro-command")) return { section: "Paid USP Suite", page: "Pro Strategy Lab & VIP Command" };
   if (pathname.startsWith("/all-india")) return { section: "All-India Engineering", page: "JoSAA, CSAB, NIRF & 28 States" };
   if (pathname.startsWith("/option-form")) return { section: "Admission Tools", page: "Option Form & Auditor" };
   if (pathname.startsWith("/quota-optimizer")) return { section: "Admission Tools", page: "Multi-Quota & TFWS Unlocker" };
@@ -514,6 +524,7 @@ export default function NavigationShell({
   }, [mobileOpen, modalType]);
 
   const tabletQuickLinks = [
+    { href: "/pro-command", label: "Pro Lab", match: (p: string) => p.startsWith("/pro-command") },
     { href: "/ai-chat", label: "AI Chat", match: (p: string) => p.startsWith("/ai-chat") },
     { href: "/all-india", label: "All-India", match: (p: string) => p.startsWith("/all-india") },
     { href: "/", label: "MHT-CET", match: (p: string) => p === "/" },

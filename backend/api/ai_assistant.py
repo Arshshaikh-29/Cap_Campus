@@ -371,6 +371,7 @@ INDIA_INSTITUTE_ALIASES: Dict[str, str] = {
 }
 
 WEBSITE_TOOLS: List[Dict[str, str]] = [
+    {"name": "Pro Strategy Lab & VIP Command Center", "href": "/pro-command", "desc": "Flagship Paid USP: CAP R1→R4 Seat Simulator & Freeze-vs-Float Advisor, ACAP/ILS Spot Sniper with Scholarship Break-Even, JoSAA vs CAP 5-Year Wealth Matrix & Executive Strategy Dossier."},
     {"name": "MHT-CET College Predictor", "href": "/", "desc": "Predict Maharashtra colleges across 198,336 verified 2023-2026 CAP cutoffs by percentile or State Merit Rank, category, cities & branches."},
     {"name": "All-India JoSAA / CSAB & NIRF Hub", "href": "/all-india", "desc": "Predict 23 IITs, 32 NITs, 26 IIITs & 47 GFTIs (67,442 cutoffs), explore MoE NIRF 2025 Top-100 PDFs, and browse all 28 States/UTs counselling portals."},
     {"name": "Smart Option Form & Mistake Auditor", "href": "/option-form", "desc": "Auto-generate an optimal Dream → Target → Safe CAP preference list with TFWS codes and detect fatal ordering blunders."},
@@ -2239,8 +2240,8 @@ def _handle_platform_pricing_about(user_text: str, index: Dict[str, Any]) -> Tup
                 "| Plan | Price | Validity | What's Included |",
                 "| :--- | :---: | :--- | :--- |",
                 "| **Starter Free** | **₹0** | Always Free | Top 12 All-India JoSAA & MHT-CET predictions, NIRF 2025 Top-100, 28 State Portals, Top 10 Option Form preview, 2-college Compare, **AI Counsellor (3,000 tokens/day • 8 msgs)**, College Map, Explorer & 25-Branch Syllabus |",
-                "| **CAP Pro Pass** *(Most Popular)* | **₹199** | Full 2026 Season (R1–R4 + Spot) | Unlimited JoSAA + MHT-CET predictions, **AI Counsellor Pro (75,000 tokens/day — 25× more!)**, 60-choice Option Form + Mistake Auditor & TFWS codes, Multi-Quota Unlocker, Full Betterment & Spot Radar, 4-college Compare, CSV/PDF exports |",
-                "| **Counselling VIP + 1-on-1** | **₹499** | Full Season + Personal Mentor | Everything in Pro + **AI Counsellor VIP (200,000 tokens/day)** + 1-on-1 Option Form Audit, Priority WhatsApp/Call support (R1–R4), Spot/ACAP & ILS strategy, custom TFWS/Girls/EWS/Minority optimization |",
+                "| **CAP Pro Pass** *(Most Popular)* | **₹199** | Full 2026 Season (R1–R4 + Spot) | Unlimited JoSAA + MHT-CET predictions, **Pro Strategy Lab** (R1→R4 Simulator & Freeze/Float Advisor, ACAP/ILS Spot Sniper & Scholarship Break-Even, JoSAA vs CAP 5-Year Wealth Matrix & Printable PDF Dossier), **AI Counsellor Pro (75,000 tokens/day — 25× more!)**, 60-choice Option Form + Mistake Auditor & TFWS codes, Multi-Quota Unlocker, Full Betterment & Spot Radar, 4-college Compare, CSV/PDF exports |",
+                "| **Counselling VIP + 1-on-1** | **₹499** | Full Season + Personal Mentor | Everything in Pro + **1-Click VIP Personal Mentor WhatsApp Dossier Dispatch**, **AI Counsellor VIP (200,000 tokens/day)**, 1-on-1 Option Form Audit, Priority WhatsApp/Call support (R1–R4), Spot/ACAP & ILS strategy, custom TFWS/Girls/EWS/Minority optimization |",
                 "",
                 "- **Payment Options:** Instant online unlock via Razorpay (UPI / GPay / PhonePe / Paytm / Cards) OR Google Pay to **`9920627188`**.",
                 "- **WhatsApp Support Desk:** [+91 9920627188](https://wa.me/919920627188)",

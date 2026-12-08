@@ -924,6 +924,13 @@ export default function Home() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
               {[
                 {
+                  icon: Crown,
+                  badge: "USP",
+                  title: "Pro Strategy Lab",
+                  desc: "R1→R4 Freeze/Float sim, Spot sniper & JoSAA vs CAP ROI.",
+                  href: "/pro-command",
+                },
+                {
                   icon: Globe,
                   badge: "INDIA",
                   title: "All-India JoSAA & NIRF",
@@ -984,7 +991,9 @@ export default function Home() {
                         {card.badge && (
                           <span
                             className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
-                              card.badge === "NEW"
+                              card.badge === "USP"
+                                ? "bg-amber-100 text-amber-800 border border-amber-300"
+                                : card.badge === "NEW"
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : "bg-[#EEF2FF] text-[#4F46E5]"
                             }`}
@@ -1990,6 +1999,12 @@ export default function Home() {
               </div>
 
               <div className="flex flex-wrap gap-2 print:hidden">
+                <Link
+                  href={`/pro-command?${buildCrossToolQuery()}`}
+                  className="px-3.5 py-2 text-xs font-bold text-white bg-[#172554] hover:bg-[#1E3A8A] rounded-xl transition-colors flex items-center gap-1.5"
+                >
+                  <Crown size={14} className="text-amber-300" /> Pro Lab
+                </Link>
                 <Link
                   href={`/option-form?${buildCrossToolQuery()}`}
                   className="px-3.5 py-2 text-xs font-bold text-white bg-[#4F46E5] hover:bg-[#4338CA] rounded-xl transition-colors flex items-center gap-1.5"
