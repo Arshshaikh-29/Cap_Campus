@@ -29,6 +29,7 @@ import {
   saveStoredBookmarks,
 } from "@/components/NavigationShell";
 import { CATEGORY_LABELS, formatCategory } from "@/lib/categories";
+import { TrustBar } from "@/components/ui/Primitives";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -192,7 +193,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
         </Link>
 
         {/* College Header Card */}
-        <div className="surface-card hero-mesh-bg rounded-2xl sm:rounded-3xl p-5 sm:p-7 relative overflow-hidden">
+        <div className="surface-card hero-mesh-bg rounded-2xl p-5 sm:p-7 relative overflow-hidden">
           <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
             <div className="space-y-3 max-w-3xl">
               <div className="flex items-center gap-2.5 flex-wrap">
@@ -338,7 +339,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
         {college.has_verified_insights && college.placements && college.fees ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Placement Report Card */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col justify-between space-y-5">
+            <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col justify-between space-y-5">
               <div className="space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -465,7 +466,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
             </div>
 
             {/* Official Fee Structure Card */}
-            <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col justify-between space-y-5">
+            <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col justify-between space-y-5">
               <div className="space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -560,7 +561,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
             </div>
           </div>
         ) : (
-          <div className="bg-white rounded-3xl p-6 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5">
+          <div className="bg-white rounded-2xl p-6 sm:p-7 border border-[#E2E8F0] shadow-xs flex flex-col lg:flex-row justify-between items-start lg:items-center gap-5">
             <div className="space-y-1.5 max-w-2xl">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-electric-blue bg-electric-blue/10 border border-electric-blue/20 px-2.5 py-0.5 rounded-full">
                 <Building2 size={12} /> Official Placements &amp; Fee Sources
@@ -615,7 +616,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
 
         {/* Official 2026-27 Seat Matrix, Intake, TFWS/ILS & ACAP Vacancy Table */}
         {college.seat_matrix?.has_seat_matrix && (
-          <div className="bg-white rounded-3xl p-5 sm:p-7 border border-[#E2E8F0] shadow-xs space-y-4">
+          <div className="bg-white rounded-2xl p-5 sm:p-7 border border-[#E2E8F0] shadow-xs space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#4F46E5] bg-[#EEF2FF] border border-[#4F46E5]/20 px-2.5 py-0.5 rounded-full">
@@ -812,7 +813,7 @@ export default function CollegeDetailClient({ id }: { id: string }) {
               </div>
             </div>
 
-            <div className="bg-gradient-to-br from-primary to-navy-800 rounded-2xl p-6 text-white space-y-4 shadow-md">
+            <div className="bg-[#172554] border border-[#1E3A8A] rounded-2xl p-6 text-white space-y-4 shadow-xs">
               <Award size={28} className="text-teal-accent" />
               <h4 className="text-lg font-bold">
                 Inspect Multi-Year Cutoff Trajectories
@@ -1101,6 +1102,15 @@ export default function CollegeDetailClient({ id }: { id: string }) {
             </div>
           </div>
         </div>
+
+        <TrustBar
+          sources={[
+            "State CET Cell Maharashtra Cutoffs (2023–2026)",
+            "MoE NIRF Official Reports",
+            "Maharashtra FRA Fee Orders & 2026–27 Seat Matrix",
+          ]}
+          cutoffYear="2023–2026 Historical Cutoffs & Verified Institute Data"
+        />
       </div>
     </div>
   );

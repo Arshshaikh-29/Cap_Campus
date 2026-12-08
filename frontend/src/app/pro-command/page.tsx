@@ -37,6 +37,7 @@ import {
 } from "@/lib/plan";
 import { getStoredAuth } from "@/lib/auth";
 import { showToast } from "@/components/ui/ToastProvider";
+import { CardSkeleton, TableSkeleton, TrustBar } from "@/components/ui/Primitives";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -364,11 +365,11 @@ export default function ProStrategyCommandPage() {
     <div className="flex-1 bg-[#F8FAFC] py-6 sm:py-8 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* EXECUTIVE USP HEADER BANNER */}
-        <section className="rounded-3xl bg-gradient-to-br from-[#0F172A] via-[#172554] to-[#312E81] text-white p-6 sm:p-8 shadow-lg relative overflow-hidden">
+        <section className="rounded-2xl bg-[#172554] border border-[#1E3A8A] text-white p-6 sm:p-8 shadow-sm relative overflow-hidden">
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
             <div className="space-y-2 max-w-2xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-amber-200">
-                <Crown size={13} className="text-amber-300" />
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
+                <Crown size={13} className="text-[#C7D2FE]" />
                 Flagship Paid USP • Decision Intelligence Suite
               </div>
               <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
@@ -424,7 +425,7 @@ export default function ProStrategyCommandPage() {
                   }
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-indigo-100 cursor-pointer"
                 >
-                  <Award size={13} className="text-amber-300" /> Upgrade to VIP (₹499) for 1-on-1 Mentor
+                  <Award size={13} className="text-[#C7D2FE]" /> Upgrade to VIP (₹499) for 1-on-1 Mentor
                 </button>
               )}
             </div>
@@ -432,7 +433,7 @@ export default function ProStrategyCommandPage() {
         </section>
 
         {/* SCENARIO INPUT BAR */}
-        <section className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 shadow-2xs space-y-4 print:hidden">
+        <section className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 shadow-2xs space-y-4 print:hidden">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#64748B] mb-1">
@@ -603,18 +604,28 @@ export default function ProStrategyCommandPage() {
                     : "bg-white text-[#475569] border border-[#E2E8F0] hover:border-[#4F46E5]/40 hover:text-[#172554]"
                 }`}
               >
-                <Icon size={15} className={active ? "text-amber-300" : "text-[#4F46E5]"} />
+                <Icon size={15} className={active ? "text-[#C7D2FE]" : "text-[#4F46E5]"} />
                 {t.label}
               </button>
             );
           })}
         </div>
 
+        {/* LOADING SKELETON ON INITIAL LOAD */}
+        {loading && !roundData && (
+          <div className="space-y-4">
+            <CardSkeleton count={3} />
+            <div className="bg-white rounded-2xl border border-[#E2E8F0]">
+              <TableSkeleton rows={5} />
+            </div>
+          </div>
+        )}
+
         {/* TAB 1: ROUND 1->4 SIMULATOR & FREEZE-VS-FLOAT */}
         {activeTab === "rounds" && roundData && (
           <div className="space-y-6">
             {/* 4-Round Trajectory Cards */}
-            <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-extrabold text-[#172554]">
@@ -702,7 +713,7 @@ export default function ProStrategyCommandPage() {
 
             {/* FREEZE VS FLOAT ADVISOR */}
             {roundData.freeze_float_advisor && (
-              <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 space-y-5">
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-5">
                 <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                   <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#4F46E5]">
@@ -877,7 +888,7 @@ export default function ProStrategyCommandPage() {
 
         {/* TAB 2: ACAP SPOT & 20% ILS SNIPER */}
         {activeTab === "sniper" && sniperData && (
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 space-y-5">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-1">
                 <h2 className="text-lg font-extrabold text-[#172554]">
@@ -978,7 +989,7 @@ export default function ProStrategyCommandPage() {
                               ? "bg-emerald-100 text-emerald-800"
                               : t.roi_verdict === "MODERATE_UPGRADE"
                               ? "bg-indigo-100 text-indigo-800"
-                              : "bg-amber-100 text-amber-800"
+                              : "bg-orange-100 text-orange-800"
                           }`}
                         >
                           {t.roi_verdict.replace(/_/g, " ")}
@@ -1029,9 +1040,9 @@ export default function ProStrategyCommandPage() {
         {activeTab === "matrix" && matrixData && (
           <div className="space-y-5">
             {matrixData.executive_verdict && (
-              <div className="rounded-3xl bg-gradient-to-r from-[#172554] to-[#4338CA] text-white p-6 space-y-2 shadow-sm">
+              <div className="rounded-2xl bg-[#172554] border border-[#1E3A8A] text-white p-6 space-y-2 shadow-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
                     <TrendingUp size={13} /> Matrix Champion Verdict
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-white/15 font-mono text-xs font-bold">
@@ -1044,7 +1055,7 @@ export default function ProStrategyCommandPage() {
               </div>
             )}
 
-            <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="text-lg font-extrabold text-[#172554]">
@@ -1136,7 +1147,7 @@ export default function ProStrategyCommandPage() {
 
         {/* TAB 4: PRINTABLE EXECUTIVE STRATEGY DOSSIER */}
         {activeTab === "dossier" && (
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
             {effectivePro ? (
               <>
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#E2E8F0] pb-5">
@@ -1251,6 +1262,17 @@ export default function ProStrategyCommandPage() {
             )}
           </div>
         )}
+
+        <TrustBar
+          sources={[
+            "State CET Cell CAP Rounds 1–4 (2023–2026)",
+            "Official 2026–27 ACAP & 20% ILS Seat Matrix",
+            "JoSAA / CSAB (2023–2025) & MoE NIRF 2025",
+            "Maharashtra FRA & MahaDBT Scholarship Rules",
+          ]}
+          cutoffYear="2023–2026 Multi-Round Simulation"
+          disclaimer="Round trajectories, ACAP Spot probabilities, and 5-year wealth projections are statistical estimates from historical cutoffs and institutional fee/salary benchmarks; they do not guarantee admission or salary outcomes."
+        />
       </div>
     </div>
   );

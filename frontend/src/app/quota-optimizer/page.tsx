@@ -27,6 +27,7 @@ import {
   saveStoredBookmarks,
 } from "@/components/NavigationShell";
 import { showToast } from "@/components/ui/ToastProvider";
+import { TrustBar } from "@/components/ui/Primitives";
 import { getStoredAuth } from "@/lib/auth";
 import {
   GPAY_NUMBER,
@@ -338,7 +339,7 @@ export default function QuotaOptimizerPage() {
         </div>
 
         {/* Config Card */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             {/* Score */}
             <div className="md:col-span-3 space-y-2">
@@ -816,7 +817,7 @@ export default function QuotaOptimizerPage() {
                     </div>
                   ))}
 
-                  <div className="bg-[#172554] text-white rounded-3xl p-7 sm:p-8 text-center space-y-4">
+                  <div className="bg-[#172554] text-white rounded-2xl p-7 sm:p-8 text-center space-y-4">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#C7D2FE] text-xs font-bold">
                       <Lock size={13} /> +{data.summary.locked_count} More Quota &amp; TFWS Seats Locked
                     </div>
@@ -845,6 +846,15 @@ export default function QuotaOptimizerPage() {
             </div>
           </div>
         )}
+
+        <TrustBar
+          sources={[
+            "State CET Cell CAP Multi-Quota Rules (70% HU / 30% Ladies / TFWS / EWS)",
+            "Official 2026–27 Seat Matrix",
+            "Maharashtra MahaDBT Scholarship Rules",
+          ]}
+          cutoffYear="2023–2026 Quota Pool Archives"
+        />
       </div>
     </div>
   );

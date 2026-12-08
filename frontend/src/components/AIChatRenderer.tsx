@@ -469,7 +469,7 @@ export function AITokenQuotaBar({
   const barColor = isExhausted
     ? "bg-red-500"
     : isLow
-    ? "bg-amber-500"
+    ? "bg-orange-500"
     : isPro
     ? "bg-emerald-500"
     : "bg-[#4F46E5]";

@@ -45,8 +45,11 @@ import {
   Wallet,
   Copy,
   Layers,
+  Bot,
+  ShieldCheck,
 } from "lucide-react";
 import axios from "axios";
+import { TrustBar } from "@/components/ui/Primitives";
 import {
   BookmarkedItem,
   getStoredBookmarks,
@@ -647,23 +650,23 @@ export default function Home() {
         <section className="hero-mesh-bg py-6 sm:py-10 lg:py-12 flex-1 flex flex-col">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 grid grid-cols-1 lg:grid-cols-12 gap-7 lg:gap-10 items-center">
             <div className="lg:col-span-7 space-y-5">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/90 border border-[#E2E8F0] shadow-2xs text-[11px] sm:text-xs font-semibold text-[#172554]">
-                <span className="w-2 h-2 rounded-full bg-[#4F46E5]" />
-                <span>2026–27 Official JoSAA, MoE NIRF &amp; MHT-CET Counselling Suite</span>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E2E8F0] shadow-2xs text-[11px] sm:text-xs font-semibold text-[#172554]">
+                <ShieldCheck size={14} className="text-[#4F46E5] shrink-0" />
+                <span>2026–27 Official JoSAA, MoE NIRF &amp; State CET Cell Intelligence</span>
               </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-[48px] font-extrabold tracking-tight text-[#172554] leading-[1.1]">
+              <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold tracking-[-0.03em] text-[#172554] leading-[1.08]">
                 Engineering Admissions Across{" "}
                 <span className="text-[#4F46E5]">India, Clarified.</span>
               </h1>
 
-              <p className="text-sm sm:text-base text-[#64748B] max-w-xl leading-relaxed">
+              <p className="text-sm sm:text-base text-[#475569] max-w-xl leading-relaxed">
                 Predict IIT, NIT, IIIT &amp; Maharashtra CAP colleges using official JoSAA, MoE NIRF &amp; State CET Cell cutoffs.
               </p>
 
               <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
                 <Link
                   href="/all-india"
-                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold px-5 py-3 rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-sm group"
+                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold px-5 py-3 min-h-[44px] rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-sm group"
                 >
                   <Globe size={16} />
                   All-India (IIT / NIT)
@@ -674,49 +677,57 @@ export default function Home() {
                 </Link>
                 <button
                   onClick={() => setStep(2)}
-                  className="bg-[#172554] hover:bg-[#1E3A8A] text-white font-semibold px-5 py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm cursor-pointer"
+                  className="bg-[#172554] hover:bg-[#1E3A8A] text-white font-semibold px-5 py-3 min-h-[44px] rounded-xl transition-colors flex items-center justify-center gap-2 text-sm cursor-pointer"
                 >
                   MHT-CET Predictor
                 </button>
                 <Link
-                  href="/map?scope=india"
-                  className="bg-white hover:bg-[#F8FAFC] text-[#172554] border border-[#E2E8F0] font-semibold px-4 py-3 rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
+                  href="/pro-command"
+                  className="bg-white hover:bg-[#F8FAFC] text-[#172554] border border-[#E2E8F0] font-semibold px-4 py-3 min-h-[44px] rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
                 >
-                  <MapPin size={15} className="text-[#4F46E5]" />
-                  India Map
+                  <Crown size={15} className="text-[#4F46E5]" />
+                  Pro Strategy Lab
                 </Link>
               </div>
 
-              <div className="grid grid-cols-3 gap-3 pt-5 border-t border-[#E2E8F0]">
-                <div>
-                  <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#172554]">
-                    265k+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-5 border-t border-[#E2E8F0]">
+                <div className="bg-white rounded-xl border border-[#E2E8F0] px-3.5 py-2.5">
+                  <div className="text-base sm:text-lg font-extrabold font-mono tabular-nums text-[#172554]">
+                    265,778
                   </div>
-                  <div className="text-[11px] sm:text-xs text-[#64748B]">
+                  <div className="text-[11px] font-medium text-[#64748B] truncate">
                     Official Cutoffs
                   </div>
                 </div>
-                <div>
-                  <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#172554]">
-                    530+
+                <div className="bg-white rounded-xl border border-[#E2E8F0] px-3.5 py-2.5">
+                  <div className="text-base sm:text-lg font-extrabold font-mono tabular-nums text-[#172554]">
+                    530
                   </div>
-                  <div className="text-[11px] sm:text-xs text-[#64748B]">
+                  <div className="text-[11px] font-medium text-[#64748B] truncate">
                     IIT • NIT • DTE
                   </div>
                 </div>
-                <div>
-                  <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-[#172554]">
-                    28 States
+                <div className="bg-white rounded-xl border border-[#E2E8F0] px-3.5 py-2.5">
+                  <div className="text-base sm:text-lg font-extrabold font-mono tabular-nums text-[#172554]">
+                    194,235
                   </div>
-                  <div className="text-[11px] sm:text-xs text-[#64748B]">
-                    Portals &amp; NIRF
+                  <div className="text-[11px] font-medium text-[#64748B] truncate">
+                    2026–27 CAP Seats
+                  </div>
+                </div>
+                <div className="bg-white rounded-xl border border-[#E2E8F0] px-3.5 py-2.5">
+                  <div className="text-base sm:text-lg font-extrabold font-mono tabular-nums text-[#172554]">
+                    28 + 100
+                  </div>
+                  <div className="text-[11px] font-medium text-[#64748B] truncate">
+                    States &amp; NIRF PDFs
                   </div>
                 </div>
               </div>
             </div>
 
             <div className="lg:col-span-5">
-              <div className="surface-card rounded-2xl sm:rounded-3xl shadow-[0_14px_40px_-12px_rgba(23,37,84,0.10)] p-4 sm:p-5">
+              <div className="surface-card rounded-2xl shadow-[0_8px_28px_-10px_rgba(23,37,84,0.08)] p-4 sm:p-5">
                 <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-3 mb-3.5">
                   <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0] text-[11px] font-bold">
                     <button
@@ -931,18 +942,18 @@ export default function Home() {
                   href: "/pro-command",
                 },
                 {
+                  icon: Bot,
+                  badge: "AI",
+                  title: "AI Admission Counsellor",
+                  desc: "Instant college fees, packages, GPS maps & cutoff answers.",
+                  href: "/ai-chat",
+                },
+                {
                   icon: Globe,
                   badge: "INDIA",
                   title: "All-India JoSAA & NIRF",
                   desc: "IIT, NIT, IIIT predictor, choice auditor & NIRF 100.",
                   href: "/all-india",
-                },
-                {
-                  icon: BookOpen,
-                  badge: "NEW",
-                  title: "Branches, Syllabus & Intake",
-                  desc: "8-sem curriculum, 1.94L seat matrix & 42K spot seats.",
-                  href: "/branches",
                 },
                 {
                   icon: ListOrdered,
@@ -972,6 +983,20 @@ export default function Home() {
                   desc: "Scholarship waivers vs NIRF median salary.",
                   href: "/roi-finder",
                 },
+                {
+                  icon: BookOpen,
+                  badge: "NEW",
+                  title: "Branches, Syllabus & Intake",
+                  desc: "8-sem curriculum, 194,235 seats & 42,842 ACAP vacancies.",
+                  href: "/branches",
+                },
+                {
+                  icon: MapPin,
+                  badge: "MAP",
+                  title: "Interactive College Map",
+                  desc: "Locate all 400 Maharashtra & 130 All-India campuses.",
+                  href: "/map",
+                },
               ].map((card) => {
                 const Icon = card.icon;
                 return (
@@ -992,7 +1017,7 @@ export default function Home() {
                           <span
                             className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded ${
                               card.badge === "USP"
-                                ? "bg-amber-100 text-amber-800 border border-amber-300"
+                                ? "bg-[#172554] text-white"
                                 : card.badge === "NEW"
                                 ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
                                 : "bg-[#EEF2FF] text-[#4F46E5]"
@@ -1008,6 +1033,16 @@ export default function Home() {
                 );
               })}
             </div>
+
+            <TrustBar
+              sources={[
+                "198,336 State CET Cell Cutoffs (2023–2026)",
+                "67,442 JoSAA / CSAB Cutoffs (2023–2025)",
+                "MoE NIRF 2025 Top-100 PDFs",
+                "194,235 Seats & 42,842 ACAP Matrix (2026–27)",
+              ]}
+              cutoffYear="Updated for 2026–27 Season"
+            />
 
             {!proActive && (
               <div className="bg-[#172554] text-white rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
@@ -1043,7 +1078,7 @@ export default function Home() {
       {/* STEP 2 & 3: MODERN SAAS SPLIT-CARD ADMISSION WIZARD */}
       {(step === 2 || step === 3) && (
         <section className="py-6 sm:py-10 px-4 sm:px-6 max-w-5xl mx-auto w-full flex-1 flex flex-col justify-center">
-          <div className="grid grid-cols-1 md:grid-cols-12 bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-[0_12px_36px_-12px_rgba(23,37,84,0.08)] overflow-hidden md:min-h-[520px]">
+          <div className="grid grid-cols-1 md:grid-cols-12 bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_8px_28px_-10px_rgba(23,37,84,0.07)] overflow-hidden md:min-h-[520px]">
             {/* Left / Top Stepper Panel (Compact horizontal bar on mobile, vertical rail on tablet/desktop) */}
             <div className="md:col-span-4 bg-[#172554] text-white p-4 sm:p-6 md:p-7 flex flex-col justify-between">
               <div>
@@ -2003,7 +2038,7 @@ export default function Home() {
                   href={`/pro-command?${buildCrossToolQuery()}`}
                   className="px-3.5 py-2 text-xs font-bold text-white bg-[#172554] hover:bg-[#1E3A8A] rounded-xl transition-colors flex items-center gap-1.5"
                 >
-                  <Crown size={14} className="text-amber-300" /> Pro Lab
+                  <Crown size={14} className="text-[#C7D2FE]" /> Pro Lab
                 </Link>
                 <Link
                   href={`/option-form?${buildCrossToolQuery()}`}
@@ -2843,7 +2878,7 @@ export default function Home() {
                       </div>
                     ))}
 
-                  <div className="bg-[#172554] text-white rounded-2xl sm:rounded-3xl p-6 sm:p-7 text-center space-y-3.5">
+                  <div className="bg-[#172554] text-white rounded-2xl p-6 sm:p-7 text-center space-y-3.5">
                     <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#C7D2FE] text-xs font-bold">
                       <Lock size={13} /> +
                       {filteredPredictions.length - FREE_PREDICTION_LIMIT} More
@@ -2900,9 +2935,15 @@ export default function Home() {
             </>
           )}
 
-          <p className="mt-8 text-[11px] text-[#64748B] text-center">
-            Based on 2023–2026 State CET Cell CAP Rounds 1–4 normalized to current rank scale. Entries marked *Est use calibrated category offsets.
-          </p>
+          <TrustBar
+            className="mt-8"
+            sources={[
+              "State CET Cell CAP Rounds 1–4 (2023–2026)",
+              "Official 2026–27 Seat Matrix & ACAP Data",
+              "MoE NIRF & Maharashtra FRA Fees",
+            ]}
+            cutoffYear="Normalized to Latest 2026 Rank Scale"
+          />
         </section>
       )}
     </div>

@@ -1,5 +1,15 @@
-import React from "react";
-import { RefreshCw } from "lucide-react";
+"use client";
+
+import React, { useState } from "react";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Database,
+  HelpCircle,
+  Info,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
 
 export function Button({
   variant = "primary",
@@ -21,14 +31,15 @@ export function Button({
     secondary:
       "bg-white hover:bg-[#F8FAFC] text-[#1E293B] border border-[#E2E8F0] shadow-2xs",
     soft: "bg-[#EEF2FF] hover:bg-[#E0E7FF] text-[#4F46E5] border border-[#4F46E5]/15",
-    ghost: "bg-transparent hover:bg-[#F1F5F9] text-[#64748B] hover:text-[#172554]",
+    ghost:
+      "bg-transparent hover:bg-[#F1F5F9] text-[#64748B] hover:text-[#172554]",
     danger:
       "bg-red-50 hover:bg-red-100 text-red-700 border border-red-200",
   };
   const sizes = {
-    sm: "px-3 py-1.5 text-xs rounded-lg gap-1.5",
-    md: "px-4 py-2.5 text-xs sm:text-sm rounded-xl gap-2",
-    lg: "px-5 py-3 text-sm rounded-xl gap-2",
+    sm: "min-h-[36px] px-3 py-1.5 text-xs rounded-lg gap-1.5",
+    md: "min-h-[42px] px-4 py-2 text-xs sm:text-sm rounded-xl gap-2",
+    lg: "min-h-[46px] px-5 py-2.5 text-sm rounded-xl gap-2",
   };
   return (
     <button
@@ -51,7 +62,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_1px_2px_rgba(23,37,84,0.04)] ${className}`}
+      className={`bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_1px_2px_rgba(15,23,42,0.03)] ${className}`}
     >
       {children}
     </div>
@@ -156,7 +167,9 @@ export function PageHeader({
           <p className="text-sm text-[#64748B] leading-relaxed">{description}</p>
         )}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
+      {actions && (
+        <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+      )}
     </div>
   );
 }
@@ -190,11 +203,157 @@ export function TableSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <div className="p-5 space-y-3" aria-busy="true" aria-label="Loading data">
       {Array.from({ length: rows }).map((_, i) => (
-        <div
-          key={i}
-          className="h-11 rounded-xl bg-[#F1F5F9] animate-pulse w-full"
-        />
+        <div key={i} className="h-11 rounded-xl skeleton-shimmer w-full" />
       ))}
     </div>
+  );
+}
+
+export function CardSkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <div
+      className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+      aria-busy="true"
+      aria-label="Loading content"
+    >
+      {Array.from({ length: count }).map((_, i) => (
+        <Card key={i} className="p-5 space-y-3">
+          <div className="h-4 w-24 rounded-md skeleton-shimmer" />
+          <div className="h-6 w-3/4 rounded-md skeleton-shimmer" />
+          <div className="h-10 w-full rounded-lg skeleton-shimmer" />
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+export function AlertBanner({
+  tone = "info",
+  title,
+  children,
+  action,
+  className = "",
+}: {
+  tone?: "info" | "success" | "warning" | "danger";
+  title?: string;
+  children: React.ReactNode;
+  action?: React.ReactNode;
+  className?: string;
+}) {
+  const styles = {
+    info: "bg-[#EEF2FF]/70 border-[#4F46E5]/20 text-[#1E293B]",
+    success: "bg-emerald-50 border-emerald-200 text-emerald-950",
+    warning: "bg-orange-50 border-orange-200 text-orange-950",
+    danger: "bg-red-50 border-red-200 text-red-950",
+  };
+  const icons = {
+    info: <Info size={16} className="text-[#4F46E5] shrink-0 mt-0.5" />,
+    success: <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />,
+    warning: <AlertCircle size={16} className="text-orange-600 shrink-0 mt-0.5" />,
+    danger: <AlertCircle size={16} className="text-red-600 shrink-0 mt-0.5" />,
+  };
+  return (
+    <div
+      className={`rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${styles[tone]} ${className}`}
+    >
+      <div className="flex items-start gap-2.5 text-xs leading-relaxed min-w-0">
+        {icons[tone]}
+        <div className="min-w-0 space-y-0.5">
+          {title && <div className="font-bold text-[#172554]">{title}</div>}
+          <div>{children}</div>
+        </div>
+      </div>
+      {action && <div className="shrink-0">{action}</div>}
+    </div>
+  );
+}
+
+export function InfoTooltip({
+  label,
+  content,
+}: {
+  label: string;
+  content: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative inline-flex items-center">
+      <button
+        type="button"
+        onClick={() => setOpen((p) => !p)}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onBlur={() => setOpen(false)}
+        aria-label={label}
+        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#64748B] hover:text-[#4F46E5] cursor-pointer"
+      >
+        <span>{label}</span>
+        <HelpCircle size={12} />
+      </button>
+      {open && (
+        <span
+          role="tooltip"
+          className="absolute left-0 bottom-full mb-1.5 z-40 w-60 p-2.5 rounded-xl bg-[#172554] text-white text-[11px] font-normal leading-relaxed shadow-lg"
+        >
+          {content}
+        </span>
+      )}
+    </span>
+  );
+}
+
+export function TrustBar({
+  sources = [
+    "State CET Cell CAP (2023–2026)",
+    "JoSAA / CSAB (2023–2025)",
+    "MoE NIRF 2025",
+    "Maharashtra FRA & 2026–27 Seat Matrix",
+  ],
+  cutoffYear = "2023–2026 Official Archives",
+  verifiedLabel = "*Est badges denote category-calibrated cutoffs",
+  disclaimer = "Historical cutoff analytics and probability estimates are for admission guidance only and do not guarantee seat allotment.",
+  className = "",
+}: {
+  sources?: string[];
+  cutoffYear?: string;
+  verifiedLabel?: string;
+  disclaimer?: string;
+  className?: string;
+}) {
+  return (
+    <section
+      aria-label="Data Verification and Counselling Disclaimer"
+      className={`rounded-2xl bg-white border border-[#E2E8F0] px-4 py-3.5 sm:px-5 sm:py-4 text-[11px] sm:text-xs text-[#64748B] space-y-2 print:border-slate-300 ${className}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 font-bold text-[#172554]">
+            <ShieldCheck size={14} className="text-[#4F46E5] shrink-0" />
+            Verified Data Provenance
+          </span>
+          <span className="hidden sm:inline text-[#CBD5E1]">•</span>
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-[#4F46E5] bg-[#EEF2FF] px-2 py-0.5 rounded-md font-semibold">
+            <Database size={11} />
+            {cutoffYear}
+          </span>
+        </div>
+        <span className="text-[11px] font-medium text-[#64748B]">
+          {verifiedLabel}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {sources.map((src) => (
+          <span
+            key={src}
+            className="px-2 py-0.5 rounded-md bg-[#F8FAFC] border border-[#E2E8F0] text-[10px] sm:text-[11px] font-medium text-[#334155]"
+          >
+            {src}
+          </span>
+        ))}
+      </div>
+      <p className="text-[11px] leading-relaxed text-[#64748B] border-t border-[#F1F5F9] pt-2">
+        <strong className="text-[#172554]">Disclaimer:</strong> {disclaimer}
+      </p>
+    </section>
   );
 }

@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { getStoredBookmarks } from "@/components/NavigationShell";
 import { showToast } from "@/components/ui/ToastProvider";
+import { TrustBar } from "@/components/ui/Primitives";
 import { formatCategory } from "@/lib/categories";
 import {
   GPAY_NUMBER,
@@ -558,7 +559,7 @@ export default function OptionFormBuilderPage() {
         </div>
 
         {/* Builder Config Card */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5 print:hidden">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5 print:hidden">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             {/* Score Mode & Value */}
             <div className="md:col-span-3 space-y-2">
@@ -1375,6 +1376,15 @@ export default function OptionFormBuilderPage() {
             </div>
           </div>
         )}
+
+        <TrustBar
+          sources={[
+            "State CET Cell CAP Rounds 1–4 (2023–2026)",
+            "Official TFWS Choice Codes & 2026–27 Seat Matrix",
+            "Maharashtra FRA Fee Structures",
+          ]}
+          cutoffYear="Normalized to 2026 State Merit Scale"
+        />
       </div>
     </div>
   );

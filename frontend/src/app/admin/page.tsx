@@ -521,7 +521,7 @@ export default function AdminRevenuePage() {
   if (!adminToken || !overview) {
     return (
       <div className="flex-1 bg-[#F8FAFC] flex items-center justify-center p-4 sm:p-6">
-        <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-[0_12px_40px_-16px_rgba(23,37,84,0.12)] max-w-md w-full p-7 sm:p-9 space-y-6">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-sm max-w-md w-full p-7 sm:p-9 space-y-6">
           <div className="flex items-center justify-between">
             <BrandLogo variant="primary" theme="light" size="md" showTagline />
             <span className="w-9 h-9 rounded-xl bg-[#EEF2FF] text-[#4F46E5] flex items-center justify-center">
@@ -1260,7 +1260,7 @@ export default function AdminRevenuePage() {
                           Auto-Delivery Active ({overview.email_notifications.sender_email || overview.email_notifications.provider})
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 font-semibold text-[11px]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200 font-semibold text-[11px]">
                           1-Click Gmail Compose Ready (set GMAIL_APP_PASSWORD or BREVO_API_KEY for auto-send)
                         </span>
                       )}
@@ -1602,7 +1602,7 @@ export default function AdminRevenuePage() {
       {/* Suspension Modal with Reason & Gmail Delivery */}
       {suspendModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/60 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/45"
           role="dialog"
           aria-modal="true"
           aria-labelledby="suspend-modal-title"

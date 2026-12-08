@@ -17,6 +17,7 @@ import {
   TrendingUp,
   ArrowRight,
 } from "lucide-react";
+import { TrustBar } from "@/components/ui/Primitives";
 
 type CategoryGroup =
   | "OPEN"
@@ -423,6 +424,14 @@ export default function CapGuidePage() {
             </Link>
           </div>
         </div>
+
+        <TrustBar
+          sources={[
+            "State CET Cell Information Brochure (2026–27)",
+            "MahaDBT & Maharashtra Government Fee Waiver GRs",
+          ]}
+          cutoffYear="2026–27 Counselling Guidelines"
+        />
       </div>
     </div>
   );

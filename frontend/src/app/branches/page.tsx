@@ -25,6 +25,7 @@ import {
   Sparkles,
   Users,
 } from "lucide-react";
+import { TrustBar } from "@/components/ui/Primitives";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -333,8 +334,8 @@ export default function BranchesAndSyllabusPage() {
                   ))}
                 </div>
                 <div className="lg:col-span-8 space-y-4">
-                  <div className="h-56 rounded-3xl skeleton-shimmer border border-[#E2E8F0]" />
-                  <div className="h-72 rounded-3xl skeleton-shimmer border border-[#E2E8F0]" />
+                  <div className="h-56 rounded-2xl skeleton-shimmer border border-[#E2E8F0]" />
+                  <div className="h-72 rounded-2xl skeleton-shimmer border border-[#E2E8F0]" />
                 </div>
               </div>
             ) : (
@@ -446,7 +447,7 @@ export default function BranchesAndSyllabusPage() {
                     className="lg:col-span-8 space-y-6 min-w-0"
                   >
                     {/* Hero Overview Card */}
-                    <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-7 space-y-5 shadow-2xs">
+                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-7 space-y-5 shadow-2xs">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1.5 max-w-2xl">
                           <div className="flex flex-wrap items-center gap-2">
@@ -598,7 +599,7 @@ export default function BranchesAndSyllabusPage() {
                     </div>
 
                     {/* 8-SEMESTER SYLLABUS EXPLORER */}
-                    <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-7 space-y-5 shadow-2xs">
+                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-7 space-y-5 shadow-2xs">
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div>
                           <h3 className="text-lg font-extrabold text-[#172554] flex items-center gap-2">
@@ -713,7 +714,7 @@ export default function BranchesAndSyllabusPage() {
 
                     {/* Career Scope, Salaries, Tools, Recruiters & Fit */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
+                      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
                         <h3 className="text-base font-extrabold text-[#172554] flex items-center gap-2">
                           <Briefcase size={17} className="text-[#4F46E5]" />
                           Careers, CTC Bands &amp; GATE Scope
@@ -764,7 +765,7 @@ export default function BranchesAndSyllabusPage() {
                         </div>
                       </div>
 
-                      <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
+                      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4">
                         <h3 className="text-base font-extrabold text-[#172554] flex items-center gap-2">
                           <Code2 size={17} className="text-[#4F46E5]" />
                           Tools, Recruiters &amp; Student Fit
@@ -827,7 +828,7 @@ export default function BranchesAndSyllabusPage() {
                     </div>
 
                     {/* Top Maharashtra Colleges Offering This Branch (with Intake!) */}
-                    <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-7 space-y-4 shadow-2xs">
+                    <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-7 space-y-4 shadow-2xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h3 className="text-lg font-extrabold text-[#172554] flex items-center gap-2">
@@ -989,7 +990,7 @@ export default function BranchesAndSyllabusPage() {
               {[leftBranch, rightBranch].map((b, idx) => (
                 <div
                   key={`${b.slug}-${idx}`}
-                  className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4 shadow-2xs"
+                  className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4 shadow-2xs"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-mono font-bold px-2.5 py-1 rounded-lg bg-[#172554] text-white">
@@ -1079,7 +1080,7 @@ export default function BranchesAndSyllabusPage() {
         {/* ================================================================= */}
         {activeTab === "spot" && (
           <div className="space-y-5">
-            <div className="bg-white rounded-3xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4 shadow-2xs">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 sm:p-6 space-y-4 shadow-2xs">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-[#172554]">
@@ -1310,6 +1311,15 @@ export default function BranchesAndSyllabusPage() {
             </div>
           </div>
         )}
+
+        <TrustBar
+          sources={[
+            "AICTE Model Curriculum & SPPU / Mumbai Univ Syllabi",
+            "State CET Cell Official 2026–27 Seat Matrix (194,235 Seats)",
+            "FE 2026–27 ACAP Vacancy Report (42,842 Spot Seats)",
+          ]}
+          cutoffYear="2026–27 Academic Curriculum & Seat Matrix"
+        />
       </div>
     </div>
   );

@@ -39,7 +39,7 @@ export default function ConfirmDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[75] bg-[#172554]/50 backdrop-blur-xs flex items-center justify-center p-4"
+      className="fixed inset-0 z-[75] bg-[#0F172A]/45 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"

@@ -21,6 +21,7 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { getStoredBookmarks } from "@/components/NavigationShell";
 import { showToast } from "@/components/ui/ToastProvider";
+import { TrustBar } from "@/components/ui/Primitives";
 import { formatCategory } from "@/lib/categories";
 import {
   PlanSession,
@@ -481,7 +482,7 @@ export default function Compare() {
             initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-            className="surface-card rounded-2xl sm:rounded-3xl overflow-hidden"
+            className="surface-card rounded-2xl overflow-hidden"
           >
             {/* MOBILE STACKED COMPARISON VIEW (< 768px — Zero horizontal table scroll) */}
             <div className="md:hidden p-3.5 space-y-4 bg-[#F8FAFC]/60">
@@ -878,6 +879,15 @@ export default function Compare() {
             </div>
           )
         )}
+
+        <TrustBar
+          sources={[
+            "State CET Cell CAP Cutoffs (2023–2026)",
+            "MoE NIRF Official Median Packages",
+            "Maharashtra FRA Fee Structures",
+          ]}
+          cutoffYear="Verified Multi-Year College Comparison"
+        />
       </div>
     </div>
   );

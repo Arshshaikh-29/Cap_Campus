@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatCategory } from "@/lib/categories";
+import { TrustBar } from "@/components/ui/Primitives";
 
 const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000/api";
@@ -679,6 +680,14 @@ export default function Analytics() {
             </div>
           </motion.div>
         )}
+
+        <TrustBar
+          sources={[
+            "State CET Cell Maharashtra Rounds 1–4 (2023–2026)",
+            "Empirical Merit Rank-Scale Trajectories",
+          ]}
+          cutoffYear="2023–2026 Round Progression Analytics"
+        />
       </div>
     </div>
   );

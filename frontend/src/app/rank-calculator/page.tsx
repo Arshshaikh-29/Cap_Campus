@@ -23,6 +23,7 @@ import {
   ListOrdered,
   Award,
 } from "lucide-react";
+import { TrustBar } from "@/components/ui/Primitives";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -123,7 +124,7 @@ export default function RankCalculatorPage() {
 
         {/* Interactive Calculator Card */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-5 bg-white rounded-3xl border border-[#E2E8F0] shadow-sm p-6 sm:p-7 space-y-6">
+          <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6 sm:p-7 space-y-6">
             <div>
               <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2">
                 Select Input Mode
@@ -272,7 +273,7 @@ export default function RankCalculatorPage() {
 
           {/* Right: Live Result Dashboard */}
           <div className="lg:col-span-7 space-y-5">
-            <div className="bg-[#172554] text-white rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+            <div className="bg-[#172554] text-white rounded-2xl p-6 sm:p-8 relative overflow-hidden">
               <div className="absolute -top-24 -right-24 w-72 h-72 bg-electric-blue/25 rounded-full blur-3xl pointer-events-none" />
               <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-6 items-center">
                 <div>
@@ -324,7 +325,7 @@ export default function RankCalculatorPage() {
             </div>
 
             {/* Multi-Year Curve Chart */}
-            <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-xs p-6">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-sm font-bold text-[#172554] flex items-center gap-2">
@@ -390,7 +391,7 @@ export default function RankCalculatorPage() {
 
         {/* Marks vs Percentile vs Rank Table */}
         {data?.marks_table && (
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] shadow-xs p-6 sm:p-8">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6 sm:p-8">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 mb-5">
               <div>
                 <h2 className="text-lg font-bold text-[#172554]">
@@ -427,6 +428,14 @@ export default function RankCalculatorPage() {
             </div>
           </div>
         )}
+
+        <TrustBar
+          sources={[
+            "State CET Cell PCM Merit Lists (2023–2026)",
+            "Empirical Shift Marks-to-Percentile Normalization",
+          ]}
+          cutoffYear="2023–2026 Rank Scaling Reference"
+        />
       </div>
     </div>
   );

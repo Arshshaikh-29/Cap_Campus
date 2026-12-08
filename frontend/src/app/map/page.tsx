@@ -701,7 +701,7 @@ export default function CollegeMapPage() {
                 {
                   id: "Moderate",
                   label: `Moderate (${summary.moderate})`,
-                  dot: "bg-amber-500",
+                  dot: "bg-orange-500",
                 },
                 {
                   id: "Ambitious",
@@ -750,7 +750,7 @@ export default function CollegeMapPage() {
           )}
 
           {locError && (
-            <div className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            <div className="text-xs text-orange-800 bg-orange-50 border border-orange-200 rounded-xl px-3 py-2">
               {locError}
             </div>
           )}
@@ -815,7 +815,7 @@ export default function CollegeMapPage() {
                   c.prediction_category === "Historically Within Range"
                     ? "bg-emerald-500"
                     : c.prediction_category === "Moderate"
-                    ? "bg-amber-500"
+                    ? "bg-orange-500"
                     : c.prediction_category === "Ambitious"
                     ? "bg-rose-500"
                     : c.nirf_median_lpa != null
@@ -893,7 +893,7 @@ export default function CollegeMapPage() {
           />
 
           {/* Floating Map Style Switcher (Top Left) */}
-          <div className="absolute top-3 left-3 z-[400] bg-white/95 backdrop-blur-md border border-[#E2E8F0] rounded-xl p-1 shadow-md inline-flex items-center gap-0.5 text-[11px] font-bold">
+          <div className="absolute top-3 left-3 z-[400] bg-white/95 border border-[#E2E8F0] rounded-xl p-1 shadow-sm inline-flex items-center gap-0.5 text-[11px] font-bold">
             {(
               [
                 { id: "osm", label: "Street" },
@@ -917,7 +917,7 @@ export default function CollegeMapPage() {
           </div>
 
           {/* Floating Legend (Top Right) */}
-          <div className="absolute top-3 right-3 z-[400] bg-white/95 backdrop-blur-md border border-[#E2E8F0] rounded-2xl px-3.5 py-2.5 shadow-md text-[11px] space-y-1">
+          <div className="absolute top-3 right-3 z-[400] bg-white/95 border border-[#E2E8F0] rounded-2xl px-3.5 py-2.5 shadow-sm text-[11px] space-y-1">
             <div className="font-bold text-slate-800 text-[10px] uppercase tracking-wider">
               Map Legend
             </div>
@@ -927,7 +927,7 @@ export default function CollegeMapPage() {
                   <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Within Range
                 </span>
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
-                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Moderate
+                  <span className="w-2.5 h-2.5 rounded-full bg-orange-500" /> Moderate
                 </span>
                 <span className="inline-flex items-center gap-1 font-semibold text-slate-700">
                   <span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Ambitious

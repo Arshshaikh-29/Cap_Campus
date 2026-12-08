@@ -89,7 +89,7 @@ export default function AIChatbotWidget() {
   }, [pathname]);
 
   // Hide floating widget on the dedicated full-screen /ai-chat route
-  const isFullPage = pathname.startsWith("/ai-chat");
+  const isFullPage = pathname.startsWith("/ai-chat") || pathname.startsWith("/map");
 
   useEffect(() => {
     setMessages(loadSavedMessages());
@@ -278,10 +278,10 @@ export default function AIChatbotWidget() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 14, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className="fixed bottom-20 md:bottom-20 right-3 sm:right-5 z-[60] w-[calc(100vw-24px)] sm:w-[440px] h-[min(78dvh,650px)] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_24px_60px_-12px_rgba(23,37,84,0.28)] flex flex-col overflow-hidden"
+            className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-20 right-3 sm:right-5 z-[60] w-[calc(100vw-24px)] sm:w-[440px] h-[min(76dvh,640px)] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_20px_50px_-12px_rgba(15,23,42,0.24)] flex flex-col overflow-hidden"
           >
             {/* Header */}
-            <div className="bg-gradient-to-r from-[#172554] via-[#1E3A8A] to-[#4F46E5] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0">
+            <div className="bg-[#172554] text-white px-4 py-3 flex items-center justify-between gap-2 shrink-0 border-b border-white/10">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
                   <Bot size={17} className="text-white" />
@@ -610,20 +610,20 @@ export default function AIChatbotWidget() {
       <motion.button
         type="button"
         onClick={() => setOpen((p) => !p)}
-        whileHover={{ scale: 1.03 }}
-        whileTap={{ scale: 0.96 }}
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.97 }}
         title="CAP Compass AI Counsellor (Alt+A)"
         aria-label={open ? "Close AI Counsellor" : "Open AI Counsellor"}
-        className="fixed bottom-20 md:bottom-5 right-4 sm:right-5 z-[55] h-12 px-4 rounded-full bg-gradient-to-r from-[#172554] to-[#4F46E5] hover:from-[#1E3A8A] hover:to-[#4338CA] text-white shadow-[0_12px_32px_-6px_rgba(79,70,229,0.55)] border border-white/15 flex items-center gap-2 cursor-pointer"
+        className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] md:bottom-5 right-3.5 sm:right-5 z-[45] h-11 px-3.5 sm:px-4 rounded-full bg-[#172554] hover:bg-[#1E3A8A] text-white shadow-[0_8px_24px_-6px_rgba(15,23,42,0.28)] border border-white/15 flex items-center gap-2 cursor-pointer"
       >
         <span className="relative flex items-center justify-center">
-          {open ? <X size={18} /> : <Sparkles size={17} />}
+          {open ? <X size={17} /> : <Sparkles size={16} className="text-[#C7D2FE]" />}
           {!open && (
             <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-emerald-400 ring-2 ring-[#172554]" />
           )}
         </span>
-        <span className="text-xs font-bold tracking-tight">
-          {open ? "Close AI" : "Ask AI"}
+        <span className="text-xs font-semibold tracking-tight">
+          {open ? "Close" : "Ask AI"}
         </span>
       </motion.button>
     </div>

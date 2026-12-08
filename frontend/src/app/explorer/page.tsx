@@ -20,6 +20,7 @@ import {
   getStoredBookmarks,
   saveStoredBookmarks,
 } from "@/components/NavigationShell";
+import { TrustBar } from "@/components/ui/Primitives";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -129,7 +130,7 @@ export default function ExplorerPage() {
     <div className="flex-1 bg-soft-bg py-6 sm:py-9 px-4 sm:px-6">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Header & Search */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 border border-border shadow-xs space-y-5">
+        <div className="bg-white rounded-2xl p-5 sm:p-7 border border-border shadow-xs space-y-5">
           <div className="max-w-xl">
             <h1 className="text-2xl sm:text-3xl font-extrabold text-[#172554] tracking-tight">
               College Explorer
@@ -414,6 +415,15 @@ export default function ExplorerPage() {
             </>
           )}
         </div>
+
+        <TrustBar
+          sources={[
+            "DTE Maharashtra Verified Institute Directory (400 Colleges)",
+            "State CET Cell CAP Rounds 1–4 (2023–2026)",
+            "MoE NIRF & Maharashtra FRA Fees",
+          ]}
+          cutoffYear="2023–2026 Official Institute Records"
+        />
       </div>
     </div>
   );

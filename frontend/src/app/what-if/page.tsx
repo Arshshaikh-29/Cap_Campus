@@ -28,6 +28,7 @@ import {
   YAxis,
 } from "recharts";
 import { formatCategory } from "@/lib/categories";
+import { TrustBar } from "@/components/ui/Primitives";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
@@ -227,7 +228,7 @@ export default function WhatIfSimulatorPage() {
         </div>
 
         {/* Config Card */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             <div className="md:col-span-4 space-y-2">
               <div className="flex items-center justify-between">
@@ -548,7 +549,7 @@ export default function WhatIfSimulatorPage() {
                               <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold">
                                 {c.historical_percentile.toFixed(2)}
                                 {c.is_estimate && (
-                                  <span className="ml-1 text-[10px] text-amber-600">est.</span>
+                                  <span className="ml-1 text-[10px] text-[#4F46E5] font-semibold">est.</span>
                                 )}
                               </td>
                               <td className="py-2.5 px-3 text-right font-mono tabular-nums text-electric-blue">
@@ -585,6 +586,14 @@ export default function WhatIfSimulatorPage() {
             </div>
           </>
         )}
+
+        <TrustBar
+          sources={[
+            "State CET Cell CAP Cutoffs (2023–2026)",
+            "Empirical Merit Rank-Scale Normalization",
+          ]}
+          cutoffYear="2023–2026 Score Sensitivity Model"
+        />
       </div>
     </div>
   );

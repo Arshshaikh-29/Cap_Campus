@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 import { showToast } from "@/components/ui/ToastProvider";
+import { TrustBar } from "@/components/ui/Primitives";
 import { getStoredAuth } from "@/lib/auth";
 import {
   GPAY_NUMBER,
@@ -689,7 +690,7 @@ export default function AllIndiaHubPage() {
         {/* SHARED PROFILE INPUT CARD FOR PREDICTOR & R1->R6 DROP RADAR  */}
         {/* ============================================================ */}
         {(section === "predictor" || section === "drops") && (
-          <div className="surface-card rounded-2xl sm:rounded-3xl p-4 sm:p-6 lg:p-8 space-y-6">
+          <div className="surface-card rounded-2xl p-4 sm:p-6 lg:p-8 space-y-6">
             {/* Exam Mode + Quick Presets */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-[#E2E8F0]">
               <div className="grid grid-cols-2 sm:inline-flex bg-[#F8FAFC] p-1 rounded-xl border border-[#E2E8F0]">
@@ -1451,7 +1452,7 @@ export default function AllIndiaHubPage() {
                       </div>
                     ))}
 
-                    <div className="bg-[#172554] text-white rounded-3xl p-7 sm:p-8 text-center space-y-4">
+                    <div className="bg-[#172554] text-white rounded-2xl p-7 sm:p-8 text-center space-y-4">
                       <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[#C7D2FE] text-xs font-bold">
                         <Lock size={13} /> +
                         {viewMode === "choices"
@@ -1625,7 +1626,7 @@ export default function AllIndiaHubPage() {
                       dropsData.summary.locked_unlocks_count > 0) ||
                       (dropsTab === "csab" &&
                         dropsData.summary.locked_csab_count > 0)) && (
-                      <div className="bg-[#172554] text-white rounded-3xl p-7 text-center space-y-3">
+                      <div className="bg-[#172554] text-white rounded-2xl p-7 text-center space-y-3">
                         <div className="text-xs font-bold text-[#C7D2FE]">
                           <Lock size={12} className="inline mr-1" />+
                           {dropsTab === "unlocks"
@@ -1661,7 +1662,7 @@ export default function AllIndiaHubPage() {
         {/* ============================================================ */}
         {section === "compare" && (
           <div className="space-y-6">
-            <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
+            <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h2 className="text-lg font-extrabold text-[#172554]">
@@ -2181,6 +2182,16 @@ export default function AllIndiaHubPage() {
             </div>
           </div>
         )}
+
+        <TrustBar
+          sources={[
+            "JoSAA Official Rounds 1–6 (2023–2025)",
+            "CSAB Special & NEUT Portals",
+            "MoE NIRF 2025 Rankings & PDFs",
+            "NTA Candidate Pool & MoE Fee Waivers",
+          ]}
+          cutoffYear="2023–2025 Official JoSAA Archive"
+        />
       </div>
     </div>
   );

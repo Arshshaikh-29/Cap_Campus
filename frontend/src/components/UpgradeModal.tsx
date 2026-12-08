@@ -454,7 +454,7 @@ export default function UpgradeModal({
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 12 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
-            className="bg-white rounded-t-3xl sm:rounded-3xl border border-[#E2E8F0] shadow-2xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-t-2xl sm:rounded-2xl border border-[#E2E8F0] shadow-2xl max-w-2xl w-full max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Top Header */}
@@ -658,22 +658,22 @@ export default function UpgradeModal({
                   </div>
 
                   {configLoaded && !razorpayEnabled ? (
-                    <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-3 text-xs text-amber-950">
-                      <div className="font-bold flex items-center gap-1.5 text-amber-900">
-                        <Lock size={14} /> Instant Razorpay Gateway Awaits API
+                    <div className="p-4 rounded-2xl bg-[#EEF2FF]/70 border border-[#4F46E5]/20 space-y-3 text-xs text-[#172554]">
+                      <div className="font-bold flex items-center gap-1.5 text-[#172554]">
+                        <Lock size={14} className="text-[#4F46E5]" /> Instant Razorpay Gateway Awaits API
                         Keys
                       </div>
-                      <p className="leading-relaxed text-amber-900/90">
-                        Add <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono font-bold">RAZORPAY_KEY_ID</code>{" "}
+                      <p className="leading-relaxed text-[#475569]">
+                        Add <code className="bg-white px-1.5 py-0.5 rounded font-mono font-bold border border-[#E2E8F0]">RAZORPAY_KEY_ID</code>{" "}
                         and{" "}
-                        <code className="bg-white/80 px-1.5 py-0.5 rounded font-mono font-bold">RAZORPAY_KEY_SECRET</code>{" "}
+                        <code className="bg-white px-1.5 py-0.5 rounded font-mono font-bold border border-[#E2E8F0]">RAZORPAY_KEY_SECRET</code>{" "}
                         in Render Environment Variables to activate live
                         1-click auto-unlock checkout.
                       </p>
                       <button
                         type="button"
                         onClick={() => setTab("manual")}
-                        className="px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
+                        className="px-4 py-2 rounded-xl bg-[#172554] hover:bg-[#1E3A8A] text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer"
                       >
                         Use Direct GPay ({GPAY_NUMBER}) Meanwhile{" "}
                         <ArrowRight size={13} />
@@ -890,7 +890,7 @@ export default function UpgradeModal({
                         verifyFeedback.type === "success"
                           ? "bg-emerald-100 text-emerald-900"
                           : verifyFeedback.type === "pending"
-                          ? "bg-amber-100 text-amber-900"
+                          ? "bg-orange-100 text-orange-900"
                           : "bg-rose-100 text-rose-900"
                       }`}
                     >
@@ -1062,7 +1062,7 @@ export default function UpgradeModal({
                     verifyFeedback.type === "success"
                       ? "bg-emerald-50 border-emerald-200 text-emerald-900"
                       : verifyFeedback.type === "pending"
-                      ? "bg-amber-50 border-amber-200 text-amber-900"
+                      ? "bg-orange-50 border-orange-200 text-orange-900"
                       : "bg-rose-50 border-rose-200 text-rose-900"
                   }`}
                 >

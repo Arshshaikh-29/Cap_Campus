@@ -267,7 +267,7 @@ export default function AuthGate({ pageName }: { pageName?: string }) {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-          className="w-full max-w-[430px] md:max-w-[840px] lg:max-w-[980px] bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-[0_20px_56px_-18px_rgba(23,37,84,0.15),0_2px_8px_rgba(15,23,42,0.03)] overflow-hidden grid grid-cols-1 md:grid-cols-12"
+          className="w-full max-w-[430px] md:max-w-[840px] lg:max-w-[980px] bg-white rounded-2xl border border-[#E2E8F0] shadow-[0_16px_44px_-16px_rgba(23,37,84,0.12),0_2px_8px_rgba(15,23,42,0.03)] overflow-hidden grid grid-cols-1 md:grid-cols-12"
         >
           {/* MOBILE-ONLY COMPACT NAVY HERO BANNER (< 768px — keeps Google Sign-In above the fold!) */}
           <div className="md:hidden relative bg-[#172554] text-white px-5 py-4 overflow-hidden">
@@ -437,7 +437,7 @@ export default function AuthGate({ pageName }: { pageName?: string }) {
                     )}
                   </div>
                 ) : configLoaded ? (
-                  <div className="text-center text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                  <div className="text-center text-xs text-orange-800 bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
                     Google Sign-In is currently unavailable. Please refresh the
                     page in a moment.
                   </div>

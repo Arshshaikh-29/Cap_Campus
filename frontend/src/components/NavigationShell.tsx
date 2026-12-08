@@ -560,7 +560,7 @@ export default function NavigationShell({
       {/* ENTERPRISE DESKTOP SIDEBAR (lg: >= 1024px) */}
       <aside
         aria-label="Primary Sidebar Navigation"
-        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 bg-white/95 backdrop-blur-md border-r border-[#E2E8F0] shadow-[1px_0_12px_rgba(15,23,42,0.025)] transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] print:hidden ${
+        className={`hidden lg:flex flex-col fixed inset-y-0 left-0 z-40 bg-white border-r border-[#E2E8F0] shadow-[1px_0_8px_rgba(15,23,42,0.02)] transition-[width] duration-250 ease-[cubic-bezier(0.22,1,0.36,1)] print:hidden ${
           sidebarCollapsed ? "w-[72px]" : "w-[256px]"
         }`}
       >
@@ -1020,7 +1020,7 @@ export default function NavigationShell({
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.18 }}
-                className="fixed inset-0 bg-[#172554]/45 backdrop-blur-xs"
+                className="fixed inset-0 bg-[#0F172A]/45"
                 onClick={() => setMobileOpen(false)}
               />
               <motion.div
@@ -1145,7 +1145,7 @@ export default function NavigationShell({
           initial={{ opacity: 0, y: 5 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-          className="flex-1 flex flex-col min-w-0"
+          className="flex-1 flex flex-col min-w-0 pb-2 md:pb-0"
         >
           {children}
         </motion.main>
@@ -1208,7 +1208,7 @@ export default function NavigationShell({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            className="fixed inset-0 bg-[#172554]/50 backdrop-blur-xs z-50 flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 bg-[#0F172A]/45 z-50 flex items-center justify-center p-3 sm:p-4"
             role="dialog"
             aria-modal="true"
             onClick={() => setModalType(null)}
@@ -1443,22 +1443,22 @@ export default function NavigationShell({
       {/* MOBILE BOTTOM NAVIGATION BAR (< 768px) */}
       <nav
         aria-label="Mobile quick navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-[#E2E8F0] shadow-[0_-6px_24px_rgba(23,37,84,0.06)] pb-safe print:hidden"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 glass-bar border-t border-[#E2E8F0] shadow-[0_-2px_12px_rgba(15,23,42,0.04)] pb-safe print:hidden"
       >
-        <div className="grid grid-cols-5 h-16 px-1.5">
+        <div className="grid grid-cols-5 h-16 px-1">
           {[
+            { href: "/", label: "MHT-CET", icon: Compass, active: pathname === "/" },
             {
               href: "/all-india",
               label: "All-India",
               icon: Globe,
               active: pathname.startsWith("/all-india"),
             },
-            { href: "/", label: "MHT-CET", icon: Compass, active: pathname === "/" },
             {
-              href: "/branches",
-              label: "Branches",
-              icon: BookOpen,
-              active: pathname.startsWith("/branches"),
+              href: "/pro-command",
+              label: "Pro Lab",
+              icon: Crown,
+              active: pathname.startsWith("/pro-command"),
             },
             {
               href: "/option-form",
@@ -1473,7 +1473,7 @@ export default function NavigationShell({
                 key={tab.href}
                 href={tab.href}
                 onClick={() => setMobileOpen(false)}
-                className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors active:scale-95 ${
+                className={`relative flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[10px] font-semibold transition-colors active:scale-95 ${
                   tab.active ? "text-[#4F46E5]" : "text-[#64748B]"
                 }`}
               >
@@ -1491,7 +1491,7 @@ export default function NavigationShell({
                 >
                   <Icon size={17} />
                 </span>
-                <span>{tab.label}</span>
+                <span className="whitespace-nowrap leading-none">{tab.label}</span>
               </Link>
             );
           })}
@@ -1499,7 +1499,7 @@ export default function NavigationShell({
           <button
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold transition-colors cursor-pointer ${
+            className={`flex flex-col items-center justify-center gap-0.5 min-h-[44px] text-[10px] font-semibold transition-colors cursor-pointer ${
               mobileOpen ? "text-[#4F46E5]" : "text-[#64748B]"
             }`}
           >
@@ -1510,7 +1510,7 @@ export default function NavigationShell({
             >
               <LayoutGrid size={17} />
             </span>
-            <span>More</span>
+            <span className="whitespace-nowrap leading-none">More</span>
           </button>
         </div>
       </nav>

@@ -22,6 +22,7 @@ import {
   Info,
 } from "lucide-react";
 import { formatCategory } from "@/lib/categories";
+import { TrustBar } from "@/components/ui/Primitives";
 import {
   GPAY_NUMBER,
   PlanSession,
@@ -335,7 +336,7 @@ export default function BettermentRadarPage() {
         </div>
 
         {/* Config Card */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             <div className="md:col-span-4 space-y-2">
               <div className="flex items-center justify-between">
@@ -773,6 +774,14 @@ export default function BettermentRadarPage() {
             </div>
           </>
         )}
+
+        <TrustBar
+          sources={[
+            "State CET Cell CAP Round 1 → Round 4 Historical Drops (2023–2026)",
+            "Official 2026–27 ACAP Spot Vacancy Report",
+          ]}
+          cutoffYear="2023–2026 Round Progression Data"
+        />
       </div>
     </div>
   );

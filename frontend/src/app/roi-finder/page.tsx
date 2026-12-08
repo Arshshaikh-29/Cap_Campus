@@ -32,6 +32,7 @@ import {
   YAxis,
 } from "recharts";
 import { formatCategory } from "@/lib/categories";
+import { TrustBar } from "@/components/ui/Primitives";
 import {
   GPAY_NUMBER,
   PlanSession,
@@ -268,7 +269,7 @@ export default function ROIBudgetFinderPage() {
         </div>
 
         {/* Config Card */}
-        <div className="bg-white rounded-2xl sm:rounded-3xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5 print:hidden">
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-5 sm:p-7 space-y-5 print:hidden">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
             {/* Score */}
             <div className="md:col-span-3 space-y-2">
@@ -789,6 +790,15 @@ export default function ROIBudgetFinderPage() {
             )}
           </>
         )}
+
+        <TrustBar
+          sources={[
+            "Maharashtra FRA Approved Tuition Fees",
+            "MahaDBT / Girls 100% Tuition Waiver / TFWS Rules",
+            "MoE NIRF Official Median Placement Reports",
+          ]}
+          cutoffYear="Verified Institutional Fee & ROI Data"
+        />
       </div>
     </div>
   );

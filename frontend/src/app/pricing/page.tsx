@@ -102,9 +102,9 @@ export default function PricingPage() {
         </div>
 
         {/* Core Paid USP Showcase Banner */}
-        <div className="rounded-3xl bg-gradient-to-br from-[#172554] to-[#312E81] text-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-md">
+        <div className="rounded-2xl bg-[#172554] border border-[#1E3A8A] text-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6 shadow-sm">
           <div className="space-y-2 max-w-3xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-[11px] font-bold uppercase tracking-wider text-[#C7D2FE]">
               <Crown size={13} /> Our Core Paid USP — Pro Strategy Lab
             </div>
             <h2 className="text-xl sm:text-2xl font-extrabold">
@@ -135,7 +135,7 @@ export default function PricingPage() {
             return (
               <div
                 key={tierId}
-                className={`rounded-3xl p-7 sm:p-8 flex flex-col justify-between transition-all relative ${
+                className={`rounded-2xl p-7 sm:p-8 flex flex-col justify-between transition-all relative ${
                   isPopular
                     ? "bg-[#172554] text-white border-2 border-[#4F46E5] shadow-[0_20px_50px_-16px_rgba(23,37,84,0.32)]"
                     : "bg-white text-[#1E293B] border border-[#E2E8F0] shadow-xs"
@@ -303,7 +303,7 @@ export default function PricingPage() {
 
           <form
             onSubmit={handleLeadSubmit}
-            className="lg:col-span-7 bg-white rounded-3xl border border-[#E2E8F0] shadow-xs p-6 sm:p-8 space-y-4"
+            className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] shadow-xs p-6 sm:p-8 space-y-4"
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>

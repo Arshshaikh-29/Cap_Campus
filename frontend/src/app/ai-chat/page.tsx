@@ -31,6 +31,7 @@ import {
 } from "@/components/AIChatRenderer";
 import { getEntitlementHeaders, openUpgradeModal } from "@/lib/plan";
 import { getStoredAuth } from "@/lib/auth";
+import { TrustBar } from "@/components/ui/Primitives";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 const SESSION_KEY = "cap_compass_ai_chat_v1";
@@ -285,7 +286,7 @@ export default function AIChatPage() {
       <div className="bg-white border-b border-[#E2E8F0] px-4 sm:px-6 py-4">
         <div className="max-w-5xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#172554] to-[#4F46E5] text-white flex items-center justify-center shrink-0 shadow-xs">
+            <div className="w-10 h-10 rounded-xl bg-[#172554] text-white flex items-center justify-center shrink-0 shadow-xs">
               <Bot size={20} />
             </div>
             <div>
@@ -386,7 +387,7 @@ export default function AIChatPage() {
         <div className="max-w-5xl mx-auto space-y-5">
           {messages.length === 0 ? (
             <div className="space-y-5">
-              <div className="bg-gradient-to-r from-[#172554] via-[#1E3A8A] to-[#4F46E5] text-white rounded-2xl p-5 sm:p-6 shadow-sm">
+              <div className="bg-[#172554] border border-[#1E3A8A] text-white rounded-2xl p-5 sm:p-6 shadow-xs">
                 <div className="flex items-center gap-2 text-xs font-mono font-bold uppercase tracking-wider text-indigo-200 mb-1.5">
                   <Sparkles size={14} /> Complete Website Knowledge Assistant
                 </div>
@@ -627,6 +628,15 @@ export default function AIChatPage() {
                     Upgrade for 25× More Tokens →
                   </button>
                 )}
+                <TrustBar
+                  sources={[
+                    "198,336 MH CAP Cutoffs (2023–2026)",
+                    "67,442 JoSAA Cutoffs",
+                    "MoE NIRF 2025 & Maharashtra FRA",
+                  ]}
+                  cutoffYear="Live Verified Database Index"
+                  disclaimer="AI responses summarize verified CAP Compass historical cutoff, fee, and seat matrix archives for guidance only; verify critical round choices on official DTE/JoSAA portals."
+                />
               </div>
             </div>
           </div>
