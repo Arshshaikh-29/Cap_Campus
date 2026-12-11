@@ -1,6 +1,6 @@
 import os
 from pathlib import Path
-from typing import Dict
+from typing import Dict, Tuple
 from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.orm import sessionmaker, declarative_base
 
@@ -162,28 +162,53 @@ def get_storage_info() -> Dict[str, object]:
     }
 
 
+def get_cutoff_db_fingerprint() -> Tuple[int, int]:
+    """
+    Fast filesystem fingerprint (mtime_ns, size) of the read-only cutoff SQLite DB.
+    Any cutoff ingestion or DB update changes this tuple and invalidates cached pools automatically.
+    """
+    try:
+        st = DB_PATH.stat()
+        return (int(st.st_mtime_ns), int(st.st_size))
+    except OSError:
+        return (0, 0)
+
+
 def ensure_app_schema_migrations() -> None:
     """
     Idempotently add new RBAC/session columns (role, is_active, token_version)
-    to pre-existing user_accounts tables in PostgreSQL or SQLite without data loss.
+    and composite PostgreSQL/SQLite indexes without data loss.
     """
     try:
         insp = inspect(app_engine)
-        if not insp.has_table("user_accounts"):
-            return
-        existing_cols = {c["name"] for c in insp.get_columns("user_accounts")}
-        is_pg = app_engine.dialect.name.startswith("postgres")
-        alters = []
-        if "role" not in existing_cols:
-            alters.append("ALTER TABLE user_accounts ADD COLUMN role VARCHAR(32) NOT NULL DEFAULT 'student'")
-        if "is_active" not in existing_cols:
-            default_bool = "TRUE" if is_pg else "1"
-            alters.append(f"ALTER TABLE user_accounts ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT {default_bool}")
-        if "token_version" not in existing_cols:
-            alters.append("ALTER TABLE user_accounts ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1")
-        if alters:
+        if insp.has_table("user_accounts"):
+            existing_cols = {c["name"] for c in insp.get_columns("user_accounts")}
+            is_pg = app_engine.dialect.name.startswith("postgres")
+            alters = []
+            if "role" not in existing_cols:
+                alters.append("ALTER TABLE user_accounts ADD COLUMN role VARCHAR(32) NOT NULL DEFAULT 'student'")
+            if "is_active" not in existing_cols:
+                default_bool = "TRUE" if is_pg else "1"
+                alters.append(f"ALTER TABLE user_accounts ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT {default_bool}")
+            if "token_version" not in existing_cols:
+                alters.append("ALTER TABLE user_accounts ADD COLUMN token_version INTEGER NOT NULL DEFAULT 1")
+            if alters:
+                with app_engine.begin() as conn:
+                    for stmt in alters:
+                        conn.execute(text(stmt))
+
+        index_stmts = []
+        if insp.has_table("payment_orders"):
+            index_stmts.append(
+                "CREATE INDEX IF NOT EXISTS idx_payment_email_status ON payment_orders (email, status)"
+            )
+        if insp.has_table("security_audit_logs"):
+            index_stmts.append(
+                "CREATE INDEX IF NOT EXISTS idx_audit_severity_created ON security_audit_logs (severity, created_at)"
+            )
+        if index_stmts:
             with app_engine.begin() as conn:
-                for stmt in alters:
+                for stmt in index_stmts:
                     conn.execute(text(stmt))
     except Exception:
         pass

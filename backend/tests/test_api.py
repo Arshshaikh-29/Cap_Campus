@@ -2804,8 +2804,9 @@ def test_admin_suspend_and_reactivate_sends_gmail_notification(monkeypatch):
         assert host == "smtp.gmail.com" and port == 465
         assert creds == ("capcompass.alerts@gmail.com", "abcdefghijklmnop")
         assert msg["To"] == student_email
-        assert msg["Subject"] == "CAP Compass — Notice of Account Suspension"
+        assert msg["Subject"] == "CAP Compass — Your Account Has Been Suspended"
         body_dump = msg.as_string()
+        assert "wa.me" not in body_dump
         assert "Rohan Deshmukh" in body_dump
         assert "Sharing Pro Pass access key across multiple accounts" in body_dump
 
@@ -3255,6 +3256,255 @@ def test_ai_enhanced_accuracy_data_and_caching(monkeypatch):
             db.query(AIChatUsage).filter(AIChatUsage.actor_key == "ip:testclient").delete(
                 synchronize_session=False
             )
+            db.commit()
+        finally:
+            db.close()
+
+
+def test_audit_fixes_dedup_security_payments_and_cache_invalidation(monkeypatch):
+    import uuid
+    import backend.api.main as main_mod
+    from backend.api.database import AppSessionLocal
+    from backend.api.models import PaymentOrder, UserAccount
+    from backend.api.pro_strategy import WOMENS_ONLY_COLLEGES
+    from backend.api.security import issue_entitlement_token, issue_user_token
+
+    # 1. Unified Women-Only Colleges & ...F Female Division Exclusion for Male / GOPENS
+    assert WOMENS_ONLY_COLLEGES == {"3035", "4304", "6276", "6285", "6938", "16372"}
+    assert "4163" not in WOMENS_ONLY_COLLEGES  # 4163 is co-ed Chandrapur
+
+    pred_male = client.post(
+        "/api/predict",
+        json={"percentile": 85.0, "category": "GOPENS", "gender": "male"},
+    )
+    assert pred_male.status_code == 200
+    preds = pred_male.json()["predictions"]
+    assert len(preds) > 100
+    for row in preds:
+        assert row["college_code"] not in WOMENS_ONLY_COLLEGES
+        assert not str(row.get("choice_code") or "").upper().endswith("F")
+    assert any(row["college_code"] == "4163" for row in preds)
+
+    # Pro Round Simulator also enforces unified women-only + ...F filter for male students
+    pro_key = f"CAP-PRO-{uuid.uuid4().hex[:12].upper()}"
+    db = AppSessionLocal()
+    pro_seed = PaymentOrder(
+        access_key=pro_key,
+        full_name="Audit Pro Tester",
+        phone="9876500011",
+        email=f"audit_pro_{uuid.uuid4().hex[:8]}@gmail.com",
+        plan="pro",
+        amount_inr=199,
+        utr_number=f"AUDPRO{uuid.uuid4().hex[:10].upper()}",
+        status="approved",
+    )
+    db.add(pro_seed)
+    db.commit()
+    pro_seed_id = pro_seed.id
+    pro_owner_email = pro_seed.email
+    db.close()
+
+    user_a_id = None
+    user_b_id = None
+    vip_upg_order_id = None
+    try:
+        pro_ent_tok = issue_entitlement_token(pro_key, "pro", owner_email=pro_owner_email)
+        sim_male = client.post(
+            "/api/pro/round-simulator",
+            headers={"X-Entitlement-Token": pro_ent_tok},
+            json={"percentile": 88.0, "category": "GOPENS", "gender": "male"},
+        )
+        assert sim_male.status_code == 200
+        sim_rows = (
+            sim_male.json().get("trajectories")
+            or sim_male.json().get("courses")
+            or sim_male.json().get("results")
+            or []
+        )
+        for row in sim_rows:
+            assert row["college_code"] not in WOMENS_ONLY_COLLEGES
+            assert not str(row.get("choice_code") or "").upper().endswith("F")
+
+        # 2. Renumbered Choice-Code Deduplication (3211 SIES AI&DS: 321199510 in 2024 + 321126310 in 2026)
+        pred_975 = client.post(
+            "/api/predict",
+            json={"percentile": 97.5, "category": "GOPENS", "gender": "male"},
+        ).json()["predictions"]
+        sies_aids = [
+            row
+            for row in pred_975
+            if row["college_code"] == "3211"
+            and row["branch"] == "Artificial Intelligence and Data Science"
+            and str(row.get("choice_code") or "").upper()[-1:].isdigit()
+        ]
+        assert len(sies_aids) == 1
+        assert sies_aids[0]["choice_code"] == "321126310"
+        assert len(sies_aids[0].get("history") or []) >= 2
+
+        # 3. Extreme High-Rank Boundary Case (Rank 400,000 never collapses to 0.0%ile / HTTP 400)
+        for ep in ("/api/what-if", "/api/betterment-radar", "/api/quota-optimizer"):
+            r_hi = client.post(ep, json={"rank": 400000, "category": "GOPENS"})
+            assert r_hi.status_code == 200, f"{ep} failed at rank=400000: {r_hi.text}"
+
+        # 4. Duplicate Active-Plan Guard, Pro->VIP Upgrade & Anti-IDOR My-Orders + Resend Suspension Mail
+        db = AppSessionLocal()
+        user_a = UserAccount(
+            google_sub=f"sub_a_{uuid.uuid4().hex[:10]}",
+            email=pro_owner_email,
+            full_name="Audit Pro Tester",
+            role="student",
+            is_active=True,
+        )
+        user_b_email = f"audit_other_{uuid.uuid4().hex[:8]}@gmail.com"
+        user_b = UserAccount(
+            google_sub=f"sub_b_{uuid.uuid4().hex[:10]}",
+            email=user_b_email,
+            full_name="Other Student",
+            role="student",
+            is_active=True,
+        )
+        db.add_all([user_a, user_b])
+        db.commit()
+        db.refresh(user_a)
+        db.refresh(user_b)
+        user_a_id = user_a.id
+        user_b_id = user_b.id
+        user_a_tv = user_a.token_version
+        user_b_tv = user_b.token_version
+        db.close()
+
+        tok_a = issue_user_token(user_a_id, pro_owner_email, role="student", token_version=user_a_tv)
+        tok_b = issue_user_token(user_b_id, user_b_email, role="student", token_version=user_b_tv)
+
+        # Duplicate Pro submission for already-approved Pro user -> HTTP 409
+        dup_pro = client.post(
+            "/api/payments/submit",
+            headers={"Authorization": f"Bearer {tok_a}"},
+            json={
+                "full_name": "Audit Pro Tester",
+                "phone": "9876500011",
+                "email": pro_owner_email,
+                "plan": "pro",
+                "utr_number": f"DUPPRO{uuid.uuid4().hex[:8].upper()}",
+            },
+        )
+        assert dup_pro.status_code == 409
+
+        # Upgrading from Pro -> VIP is allowed (HTTP 200)
+        upg_vip = client.post(
+            "/api/payments/submit",
+            headers={"Authorization": f"Bearer {tok_a}"},
+            json={
+                "full_name": "Audit Pro Tester",
+                "phone": "9876500011",
+                "email": pro_owner_email,
+                "plan": "vip",
+                "utr_number": f"UPGVIP{uuid.uuid4().hex[:8].upper()}",
+            },
+        )
+        assert upg_vip.status_code == 200
+        vip_upg_order_id = upg_vip.json()["order_id"]
+
+        # Anti-IDOR transaction history: User A sees their masked orders; User B sees 0 of User A's orders
+        my_a = client.get(
+            "/api/payments/my-orders",
+            headers={"Authorization": f"Bearer {tok_a}"},
+        )
+        assert my_a.status_code == 200
+        orders_a = my_a.json()["orders"]
+        assert len(orders_a) == 2
+        assert all("*" in o["utr_masked"] for o in orders_a)
+        assert all("utr_number" not in o for o in orders_a)
+
+        my_b = client.get(
+            "/api/payments/my-orders",
+            headers={"Authorization": f"Bearer {tok_b}"},
+        )
+        assert my_b.status_code == 200
+        assert my_b.json()["count"] == 0
+
+        # Suspend User A, then test 1-tap resend_notice=True on already-suspended account
+        sent_calls = []
+
+        def _fake_mailer(recipient_email, full_name=None, is_suspended=True, reason=None):
+            sent_calls.append((recipient_email, is_suspended, reason))
+            return {
+                "attempted": True,
+                "sent": True,
+                "provider": "brevo_api",
+                "recipient": recipient_email,
+                "subject": "CAP Compass — Your Account Has Been Suspended",
+                "mailto_url": "mailto:test",
+                "gmail_compose_url": "https://mail.google.com/",
+                "error": None,
+            }
+
+        monkeypatch.setattr(main_mod, "send_account_status_email", _fake_mailer)
+
+        susp1 = client.post(
+            f"/api/admin/users/{user_a_id}/role",
+            headers={"X-Admin-Pin": "992062"},
+            json={"role": "student", "is_active": False, "reason": "Audit policy check"},
+        )
+        assert susp1.status_code == 200
+        assert len(sent_calls) == 1 and sent_calls[-1][1] is True
+
+        # Calling again WITHOUT resend_notice does not re-email; WITH resend_notice=True DOES resend!
+        susp_noop = client.post(
+            f"/api/admin/users/{user_a_id}/role",
+            headers={"X-Admin-Pin": "992062"},
+            json={"role": "student", "is_active": False},
+        )
+        assert susp_noop.status_code == 200
+        assert len(sent_calls) == 1
+
+        susp_resend = client.post(
+            f"/api/admin/users/{user_a_id}/role",
+            headers={"X-Admin-Pin": "992062"},
+            json={
+                "role": "student",
+                "is_active": False,
+                "resend_notice": True,
+                "reason": "Resent suspension notice",
+            },
+        )
+        assert susp_resend.status_code == 200
+        assert len(sent_calls) == 2 and sent_calls[-1][2] == "Resent suspension notice"
+
+        # 5. Two-Layer Admin Middleware Defense-in-Depth in Production Runtime
+        monkeypatch.setenv("CAP_ENV", "production")
+        monkeypatch.setenv("CAP_REQUIRE_LOGIN", "1")
+        unauth_admin = client.get("/api/admin/overview")
+        assert unauth_admin.status_code == 401
+        assert unauth_admin.json().get("code") == "login_required"
+        monkeypatch.setenv("CAP_REQUIRE_LOGIN", "0")
+        monkeypatch.delenv("CAP_ENV", raising=False)
+
+        # 6. GZip Compression + DB-Fingerprint Cache Invalidation
+        gz_resp = client.post(
+            "/api/predict",
+            headers={"Accept-Encoding": "gzip"},
+            json={"percentile": 97.5, "category": "GOPENS"},
+        )
+        assert gz_resp.status_code == 200
+        assert gz_resp.headers.get("content-encoding") == "gzip"
+
+        # Verify DB fingerprint change automatically invalidates _FILTERS_CACHE & _PRED_POOL_CACHE
+        _ = client.get("/api/filters")
+        orig_fp = main_mod._FILTERS_CACHE["fp"]
+        assert orig_fp is not None
+        monkeypatch.setattr(main_mod, "get_cutoff_db_fingerprint", lambda: ("synthetic-new-db-fp", 999999))
+        _ = client.get("/api/filters")
+        assert main_mod._FILTERS_CACHE["fp"] == ("synthetic-new-db-fp", 999999)
+    finally:
+        db = AppSessionLocal()
+        try:
+            for oid in (pro_seed_id, vip_upg_order_id):
+                if oid:
+                    db.query(PaymentOrder).filter(PaymentOrder.id == oid).delete()
+            for uid in (user_a_id, user_b_id):
+                if uid:
+                    db.query(UserAccount).filter(UserAccount.id == uid).delete()
             db.commit()
         finally:
             db.close()

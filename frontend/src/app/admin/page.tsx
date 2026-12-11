@@ -303,7 +303,8 @@ export default function AdminRevenuePage() {
     role: string,
     isActive: boolean,
     reason?: string,
-    sendEmail: boolean = true
+    sendEmail: boolean = true,
+    resendNotice: boolean = false
   ) => {
     if (!adminToken) return;
     setRoleBusyId(userId);
@@ -315,6 +316,7 @@ export default function AdminRevenuePage() {
           is_active: isActive,
           reason: reason?.trim() || undefined,
           send_email: sendEmail,
+          resend_notice: resendNotice,
         },
         { headers: authHeaders(adminToken) }
       );
@@ -1345,6 +1347,18 @@ export default function AdminRevenuePage() {
                             >
                               {u.is_active === false ? "Activate" : "Suspend"}
                             </button>
+                            {u.is_active === false && (
+                              <button
+                                type="button"
+                                disabled={roleBusyId === u.id}
+                                onClick={() =>
+                                  executeUserRoleUpdate(u.id, u.role || "student", false, undefined, true, true)
+                                }
+                                className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-[#E2E8F0] bg-white text-[#4F46E5]"
+                              >
+                                Resend Mail
+                              </button>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1443,6 +1457,25 @@ export default function AdminRevenuePage() {
                                   >
                                     {u.is_active === false ? "Activate" : "Suspend"}
                                   </button>
+                                  {u.is_active === false && (
+                                    <button
+                                      type="button"
+                                      disabled={roleBusyId === u.id}
+                                      onClick={() =>
+                                        executeUserRoleUpdate(
+                                          u.id,
+                                          u.role || "student",
+                                          false,
+                                          undefined,
+                                          true,
+                                          true
+                                        )
+                                      }
+                                      className="px-2 py-1 rounded-lg text-[11px] font-semibold border border-[#E2E8F0] bg-white hover:bg-[#EEF2FF] text-[#4F46E5] cursor-pointer"
+                                    >
+                                      Resend Mail
+                                    </button>
+                                  )}
                                 </div>
                               </td>
                             )}
@@ -1602,12 +1635,12 @@ export default function AdminRevenuePage() {
       {/* Suspension Modal with Reason & Gmail Delivery */}
       {suspendModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#0F172A]/45"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 pb-20 md:pb-4 bg-[#0F172A]/45"
           role="dialog"
           aria-modal="true"
           aria-labelledby="suspend-modal-title"
         >
-          <div className="w-full max-w-md rounded-2xl bg-white border border-[#E2E8F0] shadow-2xl overflow-hidden">
+          <div className="w-full max-w-md max-h-[85dvh] overflow-y-auto rounded-2xl bg-white border border-[#E2E8F0] shadow-2xl">
             <div className="px-5 py-4 bg-[#FEF2F2] border-b border-[#FECACA] flex items-start gap-3">
               <div className="w-9 h-9 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
                 <ShieldAlert size={18} />

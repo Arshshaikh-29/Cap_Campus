@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import axios from "axios";
 import { motion } from "framer-motion";
 import {
@@ -77,6 +78,7 @@ const PLATFORM_PILLARS = [
 ];
 
 export default function AuthGate({ pageName }: { pageName?: string }) {
+  const router = useRouter();
   const [clientId, setClientId] = useState<string>(ENV_GOOGLE_CLIENT_ID);
   const [configLoaded, setConfigLoaded] = useState(false);
   const [gisReady, setGisReady] = useState(false);
@@ -167,6 +169,18 @@ export default function AuthGate({ pageName }: { pageName?: string }) {
           "success",
           `Welcome, ${user.full_name}! Your CAP Compass workspace is ready.`
         );
+      }
+
+      if (typeof window !== "undefined") {
+        const nextParam = new URLSearchParams(window.location.search).get("next");
+        if (
+          nextParam &&
+          nextParam.startsWith("/") &&
+          !nextParam.startsWith("//") &&
+          !nextParam.startsWith("/login")
+        ) {
+          router.push(nextParam);
+        }
       }
     } catch (err: any) {
       const detail =

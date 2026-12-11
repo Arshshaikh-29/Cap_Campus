@@ -89,8 +89,11 @@ export default function AIChatbotWidget() {
     return m ? m[1] : null;
   }, [pathname]);
 
-  // Hide floating widget on the dedicated full-screen /ai-chat route
-  const isFullPage = pathname.startsWith("/ai-chat") || pathname.startsWith("/map");
+  // Hide floating widget on the dedicated full-screen /ai-chat, /map, and /admin console routes
+  const isFullPage =
+    pathname.startsWith("/ai-chat") ||
+    pathname.startsWith("/map") ||
+    pathname.startsWith("/admin");
 
   useEffect(() => {
     setMessages(loadSavedMessages());

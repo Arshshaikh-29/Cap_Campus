@@ -633,11 +633,10 @@ _PUBLIC_API_EXACT_PATHS = {
     "/api/auth/config",
     "/api/auth/google",
     "/api/auth/logout",
+    "/api/admin/login",
     "/api/payments/razorpay/webhook",
 }
-_PUBLIC_API_PREFIXES = (
-    "/api/admin/",
-)
+_PUBLIC_API_PREFIXES: Tuple[str, ...] = ()
 
 
 def is_login_required() -> bool:
@@ -904,13 +903,20 @@ class SecurityMiddleware(BaseHTTPMiddleware):
         else:
             remaining = 999
 
-        # 3b. Strict Login-Required Gate for All Feature API Endpoints
+        # 3b. Strict Login-Required Gate for All Feature & Admin API Endpoints
         if (
             method != "OPTIONS"
             and is_login_required()
             and not _is_public_api_path(path)
         ):
-            if not verify_authenticated_request(request.headers.get("authorization")):
+            dev_pin_ok = (
+                path.startswith("/api/admin/")
+                and not is_production_runtime()
+                and verify_admin_secret(request.headers.get("x-admin-pin"))
+            )
+            if not dev_pin_ok and not verify_authenticated_request(
+                request.headers.get("authorization")
+            ):
                 resp = JSONResponse(
                     status_code=401,
                     content={

@@ -14,6 +14,8 @@ from __future__ import annotations
 import math
 import re
 import statistics
+import threading
+from collections import OrderedDict
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, Header, HTTPException
@@ -35,7 +37,7 @@ from .college_insights import (
     get_college_insights_summary,
 )
 from .college_websites import get_college_links
-from .database import get_app_db, get_db
+from .database import get_app_db, get_cutoff_db_fingerprint, get_db
 from .models import CollegeRecord
 from .rank_scale import get_rank_scale
 from .seat_matrix import (
@@ -52,7 +54,7 @@ from .security import (
 
 router = APIRouter(prefix="/api/pro", tags=["Pro Strategy Command Center"])
 
-WOMENS_ONLY_COLLEGES = {"3015", "4163", "6276", "6285"}
+WOMENS_ONLY_COLLEGES = {"3035", "4304", "6276", "6285", "6938", "16372"}
 COLLEGE_CODE_ALIASES = {"16006": "6006", "14005": "4005"}
 _CAT_CODE_RE = re.compile(r"^(G|L|PWD|DEF|DEFR)([A-Z0-9]+?)([SHO])$")
 
@@ -208,6 +210,11 @@ def _branch_matches_group(branch_name: str, group: str) -> bool:
     return True
 
 
+_TRAJ_LOCK = threading.Lock()
+_TRAJ_CACHE: "OrderedDict[tuple, List[Dict[str, Any]]]" = OrderedDict()
+_TRAJ_CACHE_MAX = 64
+
+
 def _build_course_trajectories(
     db: Session,
     *,
@@ -229,6 +236,23 @@ def _build_course_trajectories(
         eligible_list = [c for c in eligible_list if c != "TFWS"]
     cat_prio = {c: idx for idx, c in enumerate(eligible_list)}
 
+    clean_branches = [b.strip() for b in (branches or []) if b and b.strip()]
+    clean_cities = [c.strip() for c in (cities or []) if c and c.strip()]
+    traj_key = (
+        get_cutoff_db_fingerprint(),
+        (req_cat or "GOPENS").upper().strip(),
+        bool(is_female),
+        bool(income_below_8l),
+        tuple(sorted(clean_branches)),
+        tuple(sorted(clean_cities)),
+        bool(include_tfws),
+    )
+    with _TRAJ_LOCK:
+        cached_courses = _TRAJ_CACHE.get(traj_key)
+        if cached_courses is not None:
+            _TRAJ_CACHE.move_to_end(traj_key)
+            return cached_courses, latest_year, scale
+
     query = db.query(
         CollegeRecord.choice_code,
         CollegeRecord.college_code,
@@ -246,8 +270,6 @@ def _build_course_trajectories(
         CollegeRecord.round_number.in_([1, 2, 3, 4]),
     )
 
-    clean_branches = [b.strip() for b in (branches or []) if b and b.strip()]
-    clean_cities = [c.strip() for c in (cities or []) if c and c.strip()]
     if clean_branches:
         query = query.filter(CollegeRecord.branch_name.in_(clean_branches))
     if clean_cities:
@@ -261,6 +283,11 @@ def _build_course_trajectories(
 
     for r in query.all():
         code = _norm_college_code(r.college_code)
+        if not is_female and (
+            code in WOMENS_ONLY_COLLEGES
+            or str(r.choice_code or "").upper().endswith("F")
+        ):
+            continue
         is_tfws = (r.category == "TFWS") or str(r.choice_code or "").upper().endswith("T")
         if is_tfws and not (include_tfws and (income_below_8l or req_cat.upper() == "TFWS")):
             continue
@@ -357,6 +384,12 @@ def _build_course_trajectories(
                 **get_course_intake(m["college_code"], m["branch"], choice_code),
             }
         )
+
+    with _TRAJ_LOCK:
+        _TRAJ_CACHE[traj_key] = courses
+        _TRAJ_CACHE.move_to_end(traj_key)
+        while len(_TRAJ_CACHE) > _TRAJ_CACHE_MAX:
+            _TRAJ_CACHE.popitem(last=False)
 
     return courses, latest_year, scale
 

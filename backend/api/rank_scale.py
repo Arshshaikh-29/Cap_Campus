@@ -105,7 +105,7 @@ class RankScale:
             gap = math.exp(xs[-1]) * math.exp(lr) / math.exp(ys[-1])
         else:
             gap = math.exp(float(np.interp(lr, ys, xs)))
-        return round(min(99.9999, max(0.0, 100.0 - gap)), 4)
+        return round(min(99.9999, max(0.01, 100.0 - gap)), 4)
 
     def is_consistent(self, year: Optional[int], pct: Optional[float], rank: Optional[float]) -> bool:
         """False when a row's rank and percentile disagree badly (bad source data)."""

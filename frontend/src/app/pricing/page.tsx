@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import axios from "axios";
 import {
   CheckCircle2,
@@ -26,10 +27,12 @@ import {
   isProActive,
   openUpgradeModal,
 } from "@/lib/plan";
+import { getStoredAuth } from "@/lib/auth";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api";
 
 export default function PricingPage() {
+  const router = useRouter();
   const [copied, setCopied] = useState(false);
   const [planSession, setPlanSession] = useState<PlanSession>({ plan: "free" });
 
@@ -59,6 +62,10 @@ export default function PricingPage() {
 
   const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!getStoredAuth()?.token) {
+      router.push("/login?next=/pricing");
+      return;
+    }
     setLeadError("");
     setLeadSuccess("");
     setLeadSubmitting(true);
@@ -220,7 +227,11 @@ export default function PricingPage() {
                   ) : (
                     <button
                       type="button"
-                      onClick={() => openUpgradeModal(tierId)}
+                      onClick={() =>
+                        getStoredAuth()?.token
+                          ? openUpgradeModal(tierId)
+                          : router.push("/login?next=/pricing")
+                      }
                       className={`w-full py-3.5 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                         isPopular
                           ? "bg-[#4F46E5] hover:bg-[#4338CA] text-white shadow-sm"
@@ -267,7 +278,11 @@ export default function PricingPage() {
             </button>
             <button
               type="button"
-              onClick={() => openUpgradeModal("pro")}
+              onClick={() =>
+                getStoredAuth()?.token
+                  ? openUpgradeModal("pro")
+                  : router.push("/login?next=/pricing")
+              }
               className="px-4 py-3 rounded-xl bg-[#4F46E5] hover:bg-[#4338CA] text-white font-bold text-xs flex items-center gap-2 shadow-sm cursor-pointer"
             >
               <KeyRound size={14} />{" "}

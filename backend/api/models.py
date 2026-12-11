@@ -22,6 +22,7 @@ class CollegeRecord(Base):
 
     __table_args__ = (
         Index('idx_college_branch_category', 'college_code', 'branch_name', 'category'),
+        Index('idx_cat_round_year', 'category', 'round_number', 'year'),
     )
 
 
@@ -41,6 +42,10 @@ class PaymentOrder(AppDataBase):
     notes = Column(Text, nullable=True)
     created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     approved_at = Column(DateTime, nullable=True)
+
+    __table_args__ = (
+        Index("idx_payment_email_status", "email", "status"),
+    )
 
 
 class CounsellingLead(AppDataBase):

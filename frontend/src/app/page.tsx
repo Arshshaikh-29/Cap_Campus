@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowRight,
@@ -50,6 +51,8 @@ import {
 } from "lucide-react";
 import axios from "axios";
 import { TrustBar } from "@/components/ui/Primitives";
+import { showToast } from "@/components/ui/ToastProvider";
+import { getStoredAuth } from "@/lib/auth";
 import {
   BookmarkedItem,
   getStoredBookmarks,
@@ -236,9 +239,34 @@ const CATEGORY_ORDER: Record<string, number> = {
   Ambitious: 2,
 };
 
+const HOMEPAGE_FAQS: { q: string; a: string }[] = [
+  {
+    q: "How does CAP Compass classify Safe, Moderate, and Ambitious colleges?",
+    a: "Every course is evaluated against official State CET Cell closing cutoffs (2023–2026) normalized to the latest 2026 State Merit Rank curve. Safe (Within Range) means your merit rank is at or better than the closing cutoff (Rank Ratio ≤ 1.00 or +0.00%ile+ margin). Moderate covers close competitive targets (Rank Ratio ≤ 1.22), and Ambitious covers upward-stretch choices (Rank Ratio ≤ 1.55) ideal for the top of your CAP Option Form. Historical cutoffs are decision guidance and never guarantee future seat allotment.",
+  },
+  {
+    q: "What is the difference between Home University (H), Other University (O), and State-Level (S) cutoffs?",
+    a: "In non-autonomous Maharashtra engineering colleges, 70% of CAP seats are reserved for candidates whose Class 12 / qualifying district falls under that college's Home University (suffix H, e.g., GOPENS vs GOPENH), while 30% are open to Other-Than-Home University candidates across Maharashtra (suffix O). Government and autonomous institutes (such as COEP, VJTI, ICT, SPIT, Walchand, PICT, VIT) allot seats at the State Level (suffix S).",
+  },
+  {
+    q: "What happens if my Preference #1 is allotted in CAP Round 1?",
+    a: "Under official State CET Cell rules, if your 1st preference is allotted in CAP Round 1, it is Auto-Frozen — you must accept that seat and cannot participate in CAP Rounds 2, 3, or 4 for betterment. Always place only genuine dream choices at #1, and choose 'Not Freeze (Betterment)' on lower preferences to hold your seat while competing for higher choices.",
+  },
+  {
+    q: "Who qualifies for TFWS, EBC, OBC, and the Maharashtra Girls 100% Tuition Fee Waiver?",
+    a: "Families with annual income below ₹8 Lakh (with valid Maharashtra domicile and income/NCL certificate) qualify for: (1) TFWS supernumerary seats (choice codes ending in 'T') waiving 100% tuition fee, (2) 100% Tuition Fee Waiver for eligible female students in CAP rounds under Maharashtra Higher & Technical Education GR, and (3) 50% tuition waiver under EBC (OPEN) or OBC/SEBC/EWS MahaDBT scholarships. Note: ACAP Spot and 20% ILS seats do not carry MahaDBT category/EBC/Girls waivers.",
+  },
+  {
+    q: "Does CAP Compass cover both MHT-CET Maharashtra CAP and All-India JoSAA counselling?",
+    a: "Yes. CAP Compass indexes 198,336 official Maharashtra MHT-CET CAP Round 1–4 cutoffs across 400 DTE colleges (plus the 2026–27 194,235-seat intake & 42,842-seat ACAP matrix) alongside 67,442 official JoSAA/CSAB opening and closing ranks across 130 IITs, NITs, IIITs, and GFTIs, MoE NIRF 2025 Top-100 filings, and 28 State counselling portals.",
+  },
+];
+
 export default function Home() {
+  const router = useRouter();
   const [step, setStep] = useState(1); // 1: Hero, 2: Score/Category, 3: Preferences, 4: Results
   const [loading, setLoading] = useState(false);
+  const [predictError, setPredictError] = useState("");
   const [filters, setFilters] = useState<{
     cities: string[];
     branches: string[];
@@ -277,24 +305,56 @@ export default function Home() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [copiedShare, setCopiedShare] = useState(false);
   const [copiedChoice, setCopiedChoice] = useState<string | null>(null);
-  const [heroScope, setHeroScope] = useState<"india" | "mh">("india");
+  const [heroScope, setHeroScope] = useState<"india" | "mh">("mh");
+
+  const startPredictorFlow = (presetPercentile?: string) => {
+    if (presetPercentile) {
+      setForm((prev) => ({
+        ...prev,
+        inputType: "percentile",
+        percentile: presetPercentile,
+      }));
+    }
+    if (!getStoredAuth()?.token) {
+      const target = presetPercentile
+        ? `/login?next=${encodeURIComponent(`/?start=1&p_prefill=${presetPercentile}`)}`
+        : `/login?next=${encodeURIComponent("/?start=1")}`;
+      router.push(target);
+      return;
+    }
+    setStep(2);
+  };
 
   useEffect(() => {
-    axios
-      .get(`${API_BASE}/filters`)
-      .then((res) => setFilters(res.data))
-      .catch(() => undefined);
+    const loadFiltersIfAuthed = () => {
+      if (!getStoredAuth()?.token) return;
+      axios
+        .get(`${API_BASE}/filters`)
+        .then((res) => setFilters(res.data))
+        .catch(() => undefined);
+    };
+    loadFiltersIfAuthed();
+    window.addEventListener("cap_auth_updated", loadFiltersIfAuthed);
 
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const pParam = params.get("p");
       const rParam = params.get("r");
+      const pPrefill = params.get("p_prefill");
       const catParam = params.get("cat");
       const bParam = params.get("b");
       const cParam = params.get("c");
       const rdParam = params.get("rd");
 
-      if (pParam || rParam) {
+      if (pPrefill) {
+        setForm((prev) => ({
+          ...prev,
+          inputType: "percentile",
+          percentile: pPrefill,
+        }));
+      }
+
+      if ((pParam || rParam) && getStoredAuth()?.token) {
         const parsedBranches = bParam
           ? bParam.split(",").map((s) => s.trim()).filter(Boolean)
           : [];
@@ -312,15 +372,19 @@ export default function Home() {
         };
         setForm(restored);
         handlePredict(restored);
-      } else if (params.get("start") === "1") {
+      } else if (params.get("start") === "1" && getStoredAuth()?.token) {
         setStep(2);
       }
     }
+    return () => {
+      window.removeEventListener("cap_auth_updated", loadFiltersIfAuthed);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Live Percentile <-> Rank conversion preview
   useEffect(() => {
+    if (!getStoredAuth()?.token) return;
     const timer = setTimeout(() => {
       if (form.inputType === "percentile") {
         const val = parseFloat(form.percentile);
@@ -446,9 +510,14 @@ export default function Home() {
       setBandFilter("All");
       setResultSearch("");
       setVisibleCount(30);
+      setPredictError("");
       setStep(4);
-    } catch {
-      alert("Error generating predictions. Please check your inputs.");
+    } catch (err: any) {
+      const msg =
+        err?.response?.data?.detail ||
+        "Could not generate predictions right now. Please verify your score and try again.";
+      setPredictError(msg);
+      showToast("Prediction notice", "error", msg);
     } finally {
       setLoading(false);
     }
@@ -652,42 +721,61 @@ export default function Home() {
             <div className="lg:col-span-7 space-y-5">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E2E8F0] shadow-2xs text-[11px] sm:text-xs font-semibold text-[#172554]">
                 <ShieldCheck size={14} className="text-[#4F46E5] shrink-0" />
-                <span>2026–27 Official JoSAA, MoE NIRF &amp; State CET Cell Intelligence</span>
+                <span>CAP COMPASS • Official CET Cell, JoSAA &amp; MoE NIRF Archives</span>
               </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-[46px] font-extrabold tracking-[-0.03em] text-[#172554] leading-[1.08]">
-                Engineering Admissions Across{" "}
-                <span className="text-[#4F46E5]">India, Clarified.</span>
+              <h1 className="text-3xl sm:text-4xl lg:text-[44px] font-extrabold tracking-[-0.03em] text-[#172554] leading-[1.1]">
+                Your Smarter Engineering{" "}
+                <span className="text-[#4F46E5]">Admission Companion.</span>
               </h1>
 
               <p className="text-sm sm:text-base text-[#475569] max-w-xl leading-relaxed">
-                Predict IIT, NIT, IIIT &amp; Maharashtra CAP colleges using official JoSAA, MoE NIRF &amp; State CET Cell cutoffs.
+                Predict Maharashtra MHT-CET CAP (400 DTE colleges) and All-India JoSAA (130 IITs, NITs &amp; IIITs) using 265,778 official closing cutoffs, FRA net fees, and 2026–27 seat matrices.
               </p>
 
               <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
-                <Link
-                  href="/all-india"
-                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold px-5 py-3 min-h-[44px] rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-sm group"
+                <button
+                  type="button"
+                  onClick={() => startPredictorFlow()}
+                  className="bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold px-5 py-3 min-h-[44px] rounded-xl shadow-xs transition-colors flex items-center justify-center gap-2 text-sm cursor-pointer group"
                 >
-                  <Globe size={16} />
-                  All-India (IIT / NIT)
+                  <Compass size={16} />
+                  Start MHT-CET Predictor
                   <ArrowRight
                     size={15}
                     className="group-hover:translate-x-0.5 transition-transform"
                   />
-                </Link>
-                <button
-                  onClick={() => setStep(2)}
-                  className="bg-[#172554] hover:bg-[#1E3A8A] text-white font-semibold px-5 py-3 min-h-[44px] rounded-xl transition-colors flex items-center justify-center gap-2 text-sm cursor-pointer"
-                >
-                  MHT-CET Predictor
                 </button>
                 <Link
-                  href="/pro-command"
+                  href="/all-india"
+                  className="bg-[#172554] hover:bg-[#1E3A8A] text-white font-semibold px-5 py-3 min-h-[44px] rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
+                >
+                  <Globe size={16} />
+                  All-India JoSAA (IIT / NIT)
+                </Link>
+                <Link
+                  href="/guides"
                   className="bg-white hover:bg-[#F8FAFC] text-[#172554] border border-[#E2E8F0] font-semibold px-4 py-3 min-h-[44px] rounded-xl transition-colors flex items-center justify-center gap-2 text-sm"
                 >
-                  <Crown size={15} className="text-[#4F46E5]" />
-                  Pro Strategy Lab
+                  <BookOpenCheck size={15} className="text-[#4F46E5]" />
+                  Cutoff Guides
                 </Link>
+              </div>
+
+              {/* 1-Click Percentile Quick-Jump Strip */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] font-semibold text-[#64748B] mr-1">
+                  Quick check at:
+                </span>
+                {["99.5", "98.0", "95.0", "90.0", "85.0"].map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => startPredictorFlow(pct)}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#EEF2FF] border border-[#E2E8F0] hover:border-[#4F46E5]/40 text-[11px] font-mono font-semibold text-[#172554] hover:text-[#4F46E5] transition-colors cursor-pointer"
+                  >
+                    {pct}%ile
+                  </button>
+                ))}
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 pt-5 border-t border-[#E2E8F0]">
@@ -906,7 +994,7 @@ export default function Home() {
                       <span>DTE Maharashtra Cutoffs</span>
                       <button
                         type="button"
-                        onClick={() => setStep(2)}
+                        onClick={() => startPredictorFlow()}
                         className="text-[#4F46E5] font-semibold hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                       >
                         Check MHT-CET score <ChevronRight size={14} />
@@ -917,6 +1005,68 @@ export default function Home() {
                   </motion.div>
                 </AnimatePresence>
               </div>
+            </div>
+          </div>
+
+          {/* 5-Step Obvious Student Journey ("How CAP Compass Works") */}
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 mt-10 sm:mt-12 space-y-4 w-full">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+              <div>
+                <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#4F46E5]">
+                  How It Works
+                </div>
+                <h2 className="text-base sm:text-lg font-bold text-[#172554]">
+                  From Exam Score to Verified CAP Shortlist in 5 Steps
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => startPredictorFlow()}
+                className="text-xs font-semibold text-[#4F46E5] hover:underline inline-flex items-center gap-1 cursor-pointer self-start sm:self-auto"
+              >
+                Begin Step 1 Now <ArrowRight size={13} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              {[
+                {
+                  stepNo: "01",
+                  title: "Enter Exam Details",
+                  desc: "Input your MHT-CET percentile, State Merit Rank, or JEE Main CRL.",
+                },
+                {
+                  stepNo: "02",
+                  title: "Category & Quotas",
+                  desc: "Select OPEN, OBC, SEBC, EWS, TFWS, Home/Other Univ & preferred cities.",
+                },
+                {
+                  stepNo: "03",
+                  title: "Get Predictions",
+                  desc: "See Safe, Moderate & Ambitious courses with 2023–2026 round cutoffs.",
+                },
+                {
+                  stepNo: "04",
+                  title: "Compare Colleges",
+                  desc: "Compare net FRA fees, MahaDBT waivers, intake & NIRF median packages.",
+                },
+                {
+                  stepNo: "05",
+                  title: "Build Option Form",
+                  desc: "Shortlist favourites & audit your 60-choice DTE preference sequence.",
+                },
+              ].map((s) => (
+                <div
+                  key={s.stepNo}
+                  className="bg-white rounded-2xl border border-[#E2E8F0] p-4 space-y-1.5 shadow-2xs"
+                >
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#4F46E5] font-mono text-[11px] font-bold">
+                    Step {s.stepNo}
+                  </span>
+                  <h3 className="text-sm font-bold text-[#172554]">{s.title}</h3>
+                  <p className="text-xs text-[#64748B] leading-relaxed">{s.desc}</p>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -1051,13 +1201,17 @@ export default function Home() {
                     CAP Pro Season Pass — ₹199 one-time
                   </div>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    Full predictions, 60-choice Auditor, Quota/TFWS Unlocker, Drop Radar &amp; CSV/PDF exports.
+                    Full predictions, Pro Strategy Lab, 60-choice Auditor, Quota/TFWS Unlocker, 75K AI tokens/day &amp; CSV/PDF exports.
                   </p>
                 </div>
                 <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
                   <button
                     type="button"
-                    onClick={() => openUpgradeModal("pro")}
+                    onClick={() =>
+                      getStoredAuth()?.token
+                        ? openUpgradeModal("pro")
+                        : router.push("/login?next=/pricing")
+                    }
                     className="flex-1 sm:flex-initial bg-[#4F46E5] hover:bg-[#4338CA] text-white font-semibold text-xs px-4 py-2.5 rounded-xl cursor-pointer transition-colors"
                   >
                     Unlock Pro
@@ -1066,11 +1220,104 @@ export default function Home() {
                     href="/pricing"
                     className="flex-1 sm:flex-initial text-center bg-white/10 hover:bg-white/15 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-colors"
                   >
-                    Plans
+                    Compare Plans
                   </Link>
                 </div>
               </div>
             )}
+
+            {/* Popular Official Cutoff Guides & Verified FAQs */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-4">
+              <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3.5 shadow-2xs">
+                <div>
+                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#4F46E5]">
+                    Research Library
+                  </div>
+                  <h2 className="text-base font-bold text-[#172554] mt-0.5">
+                    Maharashtra CAP &amp; Cutoff Guides
+                  </h2>
+                  <p className="text-xs text-[#64748B] mt-0.5">
+                    Data-backed breakdowns of MHT-CET rounds, percentile bands, and college comparisons.
+                  </p>
+                </div>
+                <div className="space-y-1.5">
+                  {[
+                    {
+                      label: "MHT-CET College Predictor Guide (2026–27)",
+                      href: "/guides/mht-cet-college-predictor",
+                    },
+                    {
+                      label: "MHT-CET College Predictor 2027 Preparation Targets",
+                      href: "/guides/mht-cet-college-predictor-2027",
+                    },
+                    {
+                      label: "Best MHT-CET Colleges at 95 Percentile (Pune & Mumbai)",
+                      href: "/guides/mht-cet-colleges-at-95-percentile",
+                    },
+                    {
+                      label: "Maharashtra Engineering College Cutoffs & Quota Rules",
+                      href: "/guides/maharashtra-engineering-college-cutoffs",
+                    },
+                    {
+                      label: "CAP Round 1 vs Round 2 vs Round 3 Cutoff Drops",
+                      href: "/guides/cap-round-1-cutoffs",
+                    },
+                    {
+                      label: "COEP vs VJTI vs SPIT vs PICT Engineering Comparison",
+                      href: "/guides/engineering-college-comparison",
+                    },
+                  ].map((g) => (
+                    <Link
+                      key={g.href}
+                      href={g.href}
+                      className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#F8FAFC] hover:bg-[#EEF2FF]/60 border border-[#E2E8F0] text-xs font-semibold text-[#172554] hover:text-[#4F46E5] transition-colors"
+                    >
+                      <span className="truncate">{g.label}</span>
+                      <ChevronRight size={14} className="shrink-0 text-[#4F46E5]" />
+                    </Link>
+                  ))}
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3 shadow-2xs">
+                <div>
+                  <div className="text-[11px] font-mono font-bold uppercase tracking-wider text-[#4F46E5]">
+                    Counselling FAQ
+                  </div>
+                  <h2 className="text-base font-bold text-[#172554] mt-0.5">
+                    Frequently Asked Admission Questions
+                  </h2>
+                </div>
+                <div className="divide-y divide-[#F1F5F9]">
+                  {HOMEPAGE_FAQS.map((faq, idx) => {
+                    const expanded = openFaq === idx;
+                    return (
+                      <div key={faq.q} className="py-2.5 first:pt-1 last:pb-0">
+                        <button
+                          type="button"
+                          aria-expanded={expanded}
+                          onClick={() => setOpenFaq(expanded ? null : idx)}
+                          className="w-full flex items-center justify-between gap-3 text-left text-xs sm:text-[13px] font-bold text-[#172554] hover:text-[#4F46E5] cursor-pointer"
+                        >
+                          <span>{faq.q}</span>
+                          <ChevronDown
+                            size={15}
+                            className={`shrink-0 text-[#64748B] transition-transform duration-150 ${
+                              expanded ? "rotate-180 text-[#4F46E5]" : ""
+                            }`}
+                          />
+                        </button>
+                        {expanded && (
+                          <p className="mt-2 text-xs text-[#475569] leading-relaxed">
+                            {faq.a}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
           </div>
         </section>
       )}
@@ -2034,6 +2281,18 @@ export default function Home() {
               </div>
 
               <div className="flex flex-wrap gap-2 print:hidden">
+                {bookmarks.length > 0 && (
+                  <Link
+                    href={`/compare?colleges=${Array.from(
+                      new Set(bookmarks.map((b) => b.college_code))
+                    )
+                      .slice(0, 4)
+                      .join(",")}`}
+                    className="px-3.5 py-2 text-xs font-bold text-[#4F46E5] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#4F46E5]/25 rounded-xl transition-colors flex items-center gap-1.5"
+                  >
+                    <ArrowLeftRight size={14} /> Compare Shortlist ({bookmarks.length})
+                  </Link>
+                )}
                 <Link
                   href={`/pro-command?${buildCrossToolQuery()}`}
                   className="px-3.5 py-2 text-xs font-bold text-white bg-[#172554] hover:bg-[#1E3A8A] rounded-xl transition-colors flex items-center gap-1.5"
@@ -2444,6 +2703,40 @@ export default function Home() {
             </button>
           </div>
 
+          {/* Transparent Band Classification Criteria Strip */}
+          {predictError && (
+            <div className="mb-4 p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-medium text-red-700 flex items-center justify-between gap-3">
+              <span>{predictError}</span>
+              <button
+                type="button"
+                onClick={() => setPredictError("")}
+                className="text-red-500 hover:text-red-700 font-bold cursor-pointer"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
+
+          <div className="mb-5 p-3.5 rounded-xl bg-white border border-[#E2E8F0] text-[11.5px] text-[#475569] flex flex-col sm:flex-row sm:items-center justify-between gap-2 print:hidden">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="font-bold text-[#172554] inline-flex items-center gap-1">
+                <Info size={13} className="text-[#4F46E5]" /> How bands work:
+              </span>
+              <span>
+                <strong className="text-emerald-700">Safe (Within Range):</strong> Rank Ratio ≤ 1.00 or +0.00%ile+ margin
+              </span>
+              <span>
+                <strong className="text-orange-700">Moderate:</strong> Close window (Ratio ≤ 1.22, R2–R4 target)
+              </span>
+              <span>
+                <strong className="text-rose-700">Ambitious:</strong> Stretch reach (Ratio ≤ 1.55, put at top of Option Form)
+              </span>
+            </div>
+            <span className="text-[11px] text-[#64748B] shrink-0">
+              Historical cutoffs guide choices &amp; never guarantee allotment.
+            </span>
+          </div>
+
           {/* Search & Sort Controls */}
           <div className="bg-white rounded-xl border border-[#E2E8F0] p-4 mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4 print:hidden">
             <div className="relative flex-1">
@@ -2720,6 +3013,21 @@ export default function Home() {
                               Fee: ₹{(p.annual_fee_inr / 100000).toFixed(2)}L/yr
                             </Link>
                           )}
+                        </div>
+
+                        {/* Transparent Match Explanation & Official Cutoff Provenance */}
+                        <div className="text-[11px] text-[#64748B] flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-0.5">
+                          <span>
+                            <strong className="text-[#334155]">Why shown:</strong>{" "}
+                            {marginPct >= 0
+                              ? `Your score is +${Number(marginPct).toFixed(2)}%ile above the ${p.year} CAP Round ${p.round} closing cutoff`
+                              : `Within ${Math.abs(Number(marginPct)).toFixed(2)}%ile of the ${p.year} CAP Round ${p.round} closing cutoff (Rank Ratio ${p.rank_ratio ?? "—"}×)`}
+                          </span>
+                          <span className="text-[#CBD5E1]">•</span>
+                          <span>
+                            Quota: <strong className="font-mono text-[#334155]">{p.basis_category}</strong>{" "}
+                            ({p.is_estimate ? "Calibrated from State CET Cell pool" : `Official Stage ${p.stage || "I"} seat`})
+                          </span>
                         </div>
 
                         {/* 3-Year Category Cutoff History Pills */}

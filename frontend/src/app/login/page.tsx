@@ -67,6 +67,7 @@ export default function GoogleLoginPortalPage() {
   const [auth, setAuth] = useState<AuthSession | null>(null);
   const [planSession, setPlanSession] = useState<PlanSession>({ plan: "free" });
   const [bookmarks, setBookmarks] = useState<BookmarkedItem[]>([]);
+  const [myOrders, setMyOrders] = useState<any[]>([]);
 
   const [syncing, setSyncing] = useState(false);
   const [statusMsg, setStatusMsg] = useState("");
@@ -94,8 +95,22 @@ export default function GoogleLoginPortalPage() {
     };
     syncLocal();
 
+    const fetchMyOrders = (token: string) => {
+      axios
+        .get(`${API_BASE}/payments/my-orders`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+        .then((res) => {
+          if (Array.isArray(res.data?.orders)) {
+            setMyOrders(res.data.orders);
+          }
+        })
+        .catch(() => undefined);
+    };
+
     const existing = getStoredAuth();
     if (existing?.token) {
+      fetchMyOrders(existing.token);
       axios
         .get(`${API_BASE}/auth/me`, {
           headers: { Authorization: `Bearer ${existing.token}` },
@@ -617,6 +632,61 @@ export default function GoogleLoginPortalPage() {
                         {b.branch}
                       </span>
                     </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Student Payment & Pass Transaction History */}
+            <div className="pt-4 border-t border-[#E2E8F0]">
+              <div className="flex items-center justify-between text-xs mb-2.5">
+                <span className="font-bold text-[#172554] flex items-center gap-1.5">
+                  <Wallet size={13} className="text-[#4F46E5]" />
+                  Pass &amp; Payment History ({myOrders.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openUpgradeModal("pro")}
+                  className="text-[#4F46E5] font-semibold hover:underline cursor-pointer"
+                >
+                  {isProActive(planSession) ? "Manage Pass" : "Submit UTR / Upgrade →"}
+                </button>
+              </div>
+              {myOrders.length === 0 ? (
+                <p className="text-xs text-[#64748B]">
+                  No Season Pass transactions recorded on this Google account yet.
+                </p>
+              ) : (
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {myOrders.map((ord) => (
+                    <div
+                      key={ord.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-xs px-3 py-2 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[#172554] flex items-center gap-1.5">
+                          <span>{ord.plan_name}</span>
+                          <span className="font-mono text-[11px] text-[#64748B]">
+                            • ₹{ord.amount_inr}
+                          </span>
+                        </div>
+                        <div className="font-mono text-[10.5px] text-[#64748B] truncate">
+                          Key: {ord.access_key} • UTR: {ord.utr_masked}
+                        </div>
+                      </div>
+                      <Badge
+                        tone={
+                          ord.status === "approved"
+                            ? "success"
+                            : ord.status === "rejected"
+                            ? "danger"
+                            : "warning"
+                        }
+                        className="uppercase font-mono text-[10px]"
+                      >
+                        {ord.status}
+                      </Badge>
+                    </div>
                   ))}
                 </div>
               )}

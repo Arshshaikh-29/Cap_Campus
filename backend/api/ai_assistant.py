@@ -1140,7 +1140,7 @@ def _build_mh_college_bundle(code: str, db: Session, index: Dict[str, Any], cate
     all_cats = {r.category for r in recs if r.category}
     is_autonomous = bool({"GOPENS", "LOPENS"} & all_cats)
     is_minority = "MI" in all_cats
-    is_womens = code in {"3035", "4304", "6276", "6285", "6938"}
+    is_womens = code in {"3035", "4304", "6276", "6285", "6938", "16372"}
 
     cat_prio = {c: i for i, c in enumerate(cat_prefs)}
     scale = get_rank_scale(db)
@@ -1978,7 +1978,7 @@ def _handle_leaderboard(
             if not any(k in itype.lower() for k in ("government", "govt", "technological university", "state-funded")):
                 continue
         elif kind == "womens":
-            if code not in {"3035", "4304", "6276", "6285", "6938"} and "women" not in meta["norm_name"]:
+            if code not in {"3035", "4304", "6276", "6285", "6938", "16372"} and "women" not in meta["norm_name"]:
                 continue
         elif kind == "minority":
             itype = (raw_ins or {}).get("institute_type", "") + " " + (ss.get("official_status") or "")

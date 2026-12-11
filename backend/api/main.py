@@ -3,14 +3,17 @@ import json
 import os
 import re
 import secrets
+import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import Any, List, Optional
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import asc, desc, func, or_
@@ -23,6 +26,7 @@ from .database import (
     engine,
     ensure_app_schema_migrations,
     get_app_db,
+    get_cutoff_db_fingerprint,
     get_db,
     get_storage_info,
 )
@@ -131,6 +135,7 @@ PLAN_CATALOG = {
 app.include_router(all_india_router)
 app.include_router(ai_router)
 app.include_router(pro_router)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(SecurityMiddleware)
 app.add_middleware(
     CORSMiddleware,
@@ -171,6 +176,7 @@ class PredictionRequest(BaseModel):
     percentile: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     rank: Optional[float] = Field(default=None, ge=1.0, le=500000.0)
     category: str = Field(min_length=1, max_length=24)
+    gender: Optional[str] = Field(default=None, max_length=12)
     branch: Optional[str] = Field(default=None, max_length=120)
     branches: Optional[List[str]] = Field(default=None, max_length=50)
     city: Optional[str] = Field(default=None, max_length=80)
@@ -195,8 +201,24 @@ def health():
     }
 
 
+_QUERY_CACHE_LOCK = threading.Lock()
+_FILTERS_CACHE: dict[str, Any] = {"fp": None, "data": None}
+_COL_CITY_CACHE: dict[str, Any] = {"fp": None, "data": None}
+_PRED_POOL_CACHE: "OrderedDict[tuple, tuple]" = OrderedDict()
+_PRED_POOL_CACHE_MAX = 96
+_RADAR_CACHE: "OrderedDict[tuple, tuple]" = OrderedDict()
+_RADAR_CACHE_MAX = 64
+_QUOTA_CACHE: "OrderedDict[tuple, tuple]" = OrderedDict()
+_QUOTA_CACHE_MAX = 64
+
+
 @app.get("/api/filters")
 def get_filters(db: Session = Depends(get_db)):
+    fp = get_cutoff_db_fingerprint()
+    with _QUERY_CACHE_LOCK:
+        if _FILTERS_CACHE["fp"] == fp and _FILTERS_CACHE["data"] is not None:
+            return _FILTERS_CACHE["data"]
+
     cities = [
         r[0]
         for r in db.query(CollegeRecord.city)
@@ -219,11 +241,15 @@ def get_filters(db: Session = Depends(get_db)):
         .all()
     ]
 
-    return {
+    result = {
         "cities": sorted(cities),
         "branches": sorted(branches),
         "categories": sorted(categories),
     }
+    with _QUERY_CACHE_LOCK:
+        _FILTERS_CACHE["fp"] = fp
+        _FILTERS_CACHE["data"] = result
+    return result
 
 
 @app.get("/api/colleges")
@@ -391,7 +417,29 @@ def get_college_details(college_code: str, db: Session = Depends(get_db)):
     }
 
 
-WOMENS_ONLY_COLLEGES = {"3035", "4304", "6276", "6285", "6938"}
+WOMENS_ONLY_COLLEGES = {"3035", "4304", "6276", "6285", "6938", "16372"}
+
+
+def _canonical_course_track_key(
+    college_code: Optional[str],
+    branch_name: Optional[str],
+    choice_code: Optional[str],
+    req_cat: str = "GOPENS",
+) -> str:
+    """
+    Canonical course identity across years: merges renumbered standard numeric DTE
+    choice codes (e.g. 2024 '995' vs 2026 '263' AI&DS) into a single course history
+    while keeping distinct seat divisions (L=Language, K=Konkan, U/E=Un-Aided/Shift,
+    F=Female, T=TFWS when explicitly requested) separate.
+    """
+    norm_col = _norm_college_code(str(college_code or ""))
+    br = (branch_name or "").strip()
+    ch = str(choice_code or "").strip().upper()
+    suffix = ch[-1] if ch and ch[-1].isalpha() else ""
+    if suffix == "T" and req_cat.upper() != "TFWS":
+        suffix = ""
+    track = suffix if suffix in ("L", "K", "U", "E", "F", "T") else "STD"
+    return f"{norm_col}|{br}|{track}"
 
 _CAT_RE = re.compile(
     r"^(PWDR|DEFR|PWD|DEF|G|L)(OPEN|OBC|SEBC|SC|ST|VJ|NT1|NT2|NT3)([SHO])?$"
@@ -782,8 +830,27 @@ def _build_prediction_pool(req: "PredictionRequest", db: Session, scale):
     if req.round_number in (1, 2, 3, 4):
         query = query.filter(CollegeRecord.round_number == req.round_number)
 
-    # Exclude women-only colleges when searching General (G...) categories
-    if req_prefix == "G":
+    # Exclude women-only colleges & '...F' female-only divisions for General/Male categories
+    exclude_female_only = (
+        req_prefix in ("G", "DEF", "DEFR", "PWD", "PWDR")
+        or (req.gender or "").strip().lower() == "male"
+    )
+    pool_cache_key = (
+        get_cutoff_db_fingerprint(),
+        req_cat,
+        tuple(sorted(target_branches)),
+        tuple(sorted(target_cities)),
+        req.round_number if req.round_number in (1, 2, 3, 4) else None,
+        bool(req.exact_only),
+        bool(exclude_female_only),
+    )
+    with _QUERY_CACHE_LOCK:
+        cached_pool = _PRED_POOL_CACHE.get(pool_cache_key)
+        if cached_pool is not None:
+            _PRED_POOL_CACHE.move_to_end(pool_cache_key)
+            return cached_pool
+
+    if exclude_female_only:
         query = query.filter(~CollegeRecord.college_code.in_(list(WOMENS_ONLY_COLLEGES)))
 
     # Minority colleges only offer MI, GOPENS, LOPENS, TFWS — no caste, EWS, PWD, DEF or ORPHAN quotas
@@ -795,9 +862,14 @@ def _build_prediction_pool(req: "PredictionRequest", db: Session, scale):
     # closing percentile per (course, category, year), preferring Stage I / MH rows
     yearly = {}
     for r in query.all():
+        if exclude_female_only and (
+            _norm_college_code(r.college_code) in WOMENS_ONLY_COLLEGES
+            or str(r.choice_code or "").upper().endswith("F")
+        ):
+            continue
         if r.college_code in open_colleges and r.category in proxy_cats and req_cat not in proxy_cats:
             continue
-        key = r.choice_code or f"{r.college_code}|{r.branch_name}"
+        key = _canonical_course_track_key(r.college_code, r.branch_name, r.choice_code, req_cat)
         st_prio = _stage_priority(r.stage)
 
         ykey = (key, r.category, r.year)
@@ -832,7 +904,7 @@ def _build_prediction_pool(req: "PredictionRequest", db: Session, scale):
             scale, r.year, eff_pct, r.percentile, r.merit_rank, is_est
         )
 
-        key = r.choice_code or f"{r.college_code}|{r.branch_name}"
+        key = _canonical_course_track_key(r.college_code, r.branch_name, r.choice_code, req_cat)
         history = []
         for y in years_available:
             hv = yearly.get((key, r.category, y))
@@ -868,7 +940,13 @@ def _build_prediction_pool(req: "PredictionRequest", db: Session, scale):
                 "trend": trend,
             }
         )
-    return req_cat, chain, pool
+    out_tuple = (req_cat, chain, pool)
+    with _QUERY_CACHE_LOCK:
+        _PRED_POOL_CACHE[pool_cache_key] = out_tuple
+        _PRED_POOL_CACHE.move_to_end(pool_cache_key)
+        while len(_PRED_POOL_CACHE) > _PRED_POOL_CACHE_MAX:
+            _PRED_POOL_CACHE.popitem(last=False)
+    return out_tuple
 
 
 def _score_prediction_pool(pool, student_pct: float, student_rank: float):
@@ -1159,38 +1237,69 @@ def betterment_radar(
 
     target_branches = [b.strip() for b in (req.branches or []) if b and b.strip()]
     target_cities = [c.strip() for c in (req.cities or []) if c and c.strip()]
-    if target_branches:
-        query = query.filter(CollegeRecord.branch_name.in_(target_branches))
-    if target_cities:
-        query = query.filter(CollegeRecord.city.in_(target_cities))
-    if req_prefix == "G":
-        query = query.filter(~CollegeRecord.college_code.in_(list(WOMENS_ONLY_COLLEGES)))
-    if req_cat not in ("GOPENS", "GOPENH", "GOPENO", "LOPENS", "LOPENH", "LOPENO", "MI", "TFWS") and minority_colleges:
-        query = query.filter(~CollegeRecord.college_code.in_(list(minority_colleges)))
+    exclude_female_radar = req_prefix in ("G", "DEF", "DEFR", "PWD", "PWDR")
 
-    # Track closing percentile per (course_key, category, year, round_number) preferring Stage I/MH
-    cells = {}
-    meta = {}
-    for r in query.all():
-        key = r.choice_code or f"{r.college_code}|{r.branch_name}"
-        st_prio = 0 if r.stage in ("I", "MH") else 1
-        ckey = (key, r.category, r.year, r.round_number)
-        cur = cells.get(ckey)
-        if cur is None or (st_prio, r.percentile) < cur:
-            cells[ckey] = (st_prio, r.percentile)
-        if key not in meta:
-            meta[key] = {
-                "choice_code": r.choice_code,
-                "college_code": r.college_code,
-                "college_name": r.college_name,
-                "city": r.city,
-                "branch": r.branch_name,
-            }
+    radar_cache_key = (
+        get_cutoff_db_fingerprint(),
+        req_cat,
+        tuple(sorted(target_branches)),
+        tuple(sorted(target_cities)),
+        bool(exclude_female_radar),
+    )
+    cached_radar = None
+    with _QUERY_CACHE_LOCK:
+        cached_radar = _RADAR_CACHE.get(radar_cache_key)
+        if cached_radar is not None:
+            _RADAR_CACHE.move_to_end(radar_cache_key)
 
-    # For each course, pick best (category_priority, -year) that has Round 1 AND at least Round 2 or Round 3
-    by_course = {}
-    for (key, cat, yr, rnd), (_, pct) in cells.items():
-        by_course.setdefault(key, {}).setdefault((priority[cat], -yr, cat, yr), {})[rnd] = pct
+    if cached_radar is not None:
+        by_course, meta = cached_radar
+    else:
+        if target_branches:
+            query = query.filter(CollegeRecord.branch_name.in_(target_branches))
+        if target_cities:
+            query = query.filter(CollegeRecord.city.in_(target_cities))
+        if exclude_female_radar:
+            query = query.filter(~CollegeRecord.college_code.in_(list(WOMENS_ONLY_COLLEGES)))
+        if req_cat not in ("GOPENS", "GOPENH", "GOPENO", "LOPENS", "LOPENH", "LOPENO", "MI", "TFWS") and minority_colleges:
+            query = query.filter(~CollegeRecord.college_code.in_(list(minority_colleges)))
+
+        # Track closing percentile per (course_key, category, year, round_number) preferring Stage I/MH
+        cells = {}
+        meta = {}
+        meta_yr = {}
+        for r in query.all():
+            if exclude_female_radar and (
+                _norm_college_code(r.college_code) in WOMENS_ONLY_COLLEGES
+                or str(r.choice_code or "").upper().endswith("F")
+            ):
+                continue
+            key = _canonical_course_track_key(r.college_code, r.branch_name, r.choice_code, req_cat)
+            st_prio = 0 if r.stage in ("I", "MH") else 1
+            ckey = (key, r.category, r.year, r.round_number)
+            cur = cells.get(ckey)
+            if cur is None or (st_prio, r.percentile) < cur:
+                cells[ckey] = (st_prio, r.percentile)
+            if key not in meta or int(r.year or 0) > meta_yr.get(key, 0):
+                meta_yr[key] = int(r.year or 0)
+                meta[key] = {
+                    "choice_code": r.choice_code,
+                    "college_code": r.college_code,
+                    "college_name": r.college_name,
+                    "city": r.city,
+                    "branch": r.branch_name,
+                }
+
+        # For each course, pick best (category_priority, -year) that has Round 1 AND at least Round 2 or Round 3
+        by_course = {}
+        for (key, cat, yr, rnd), (_, pct) in cells.items():
+            by_course.setdefault(key, {}).setdefault((priority[cat], -yr, cat, yr), {})[rnd] = pct
+
+        with _QUERY_CACHE_LOCK:
+            _RADAR_CACHE[radar_cache_key] = (by_course, meta)
+            _RADAR_CACHE.move_to_end(radar_cache_key)
+            while len(_RADAR_CACHE) > _RADAR_CACHE_MAX:
+                _RADAR_CACHE.popitem(last=False)
 
     betterment_gems = []
     spot_watchlist = []
@@ -2768,31 +2877,57 @@ def quota_seat_optimizer(
 
     target_branches = [b.strip() for b in (req.branches or []) if b and b.strip()]
     target_cities = [c.strip() for c in (req.cities or []) if c and c.strip()]
-    if target_branches:
-        query = query.filter(CollegeRecord.branch_name.in_(target_branches))
-    if target_cities:
-        query = query.filter(CollegeRecord.city.in_(target_cities))
-    if not is_female:
-        query = query.filter(~CollegeRecord.college_code.in_(list(WOMENS_ONLY_COLLEGES)))
+    quota_cache_key = (
+        get_cutoff_db_fingerprint(),
+        tuple(sorted(query_cats)),
+        tuple(sorted(target_branches)),
+        tuple(sorted(target_cities)),
+        bool(is_female),
+    )
+    cached_quota = None
+    with _QUERY_CACHE_LOCK:
+        cached_quota = _QUOTA_CACHE.get(quota_cache_key)
+        if cached_quota is not None:
+            _QUOTA_CACHE.move_to_end(quota_cache_key)
 
-    # Group best closing cutoff per (college_code, branch_name, category), preferring standard choice code, Stage I/MH & latest year
-    course_pools: dict[tuple[str, str], dict[str, Any]] = {}
-    course_meta: dict[tuple[str, str], dict[str, str]] = {}
-    for r in query.all():
-        ckey = (r.college_code, r.branch_name)
-        lang_prio = 1 if str(r.choice_code or "").upper().endswith("L") else 0
-        st_prio = _stage_priority(r.stage)
-        score = (lang_prio, st_prio, -int(r.year or 0), float(r.percentile))
-        cat_map = course_pools.setdefault(ckey, {})
-        if r.category not in cat_map or score < cat_map[r.category][0]:
-            cat_map[r.category] = (score, r)
-        if ckey not in course_meta:
-            course_meta[ckey] = {
-                "college_code": r.college_code,
-                "college_name": r.college_name,
-                "city": r.city or "",
-                "branch": r.branch_name,
-            }
+    if cached_quota is not None:
+        course_pools, course_meta = cached_quota
+    else:
+        if target_branches:
+            query = query.filter(CollegeRecord.branch_name.in_(target_branches))
+        if target_cities:
+            query = query.filter(CollegeRecord.city.in_(target_cities))
+        if not is_female:
+            query = query.filter(~CollegeRecord.college_code.in_(list(WOMENS_ONLY_COLLEGES)))
+
+        # Group best closing cutoff per (college_code, branch_name, category), preferring standard choice code, Stage I/MH & latest year
+        course_pools: dict[tuple[str, str], dict[str, Any]] = {}
+        course_meta: dict[tuple[str, str], dict[str, str]] = {}
+        for r in query.all():
+            if not is_female and (
+                _norm_college_code(r.college_code) in WOMENS_ONLY_COLLEGES
+                or str(r.choice_code or "").upper().endswith("F")
+            ):
+                continue
+            ckey = (r.college_code, r.branch_name)
+            lang_prio = 1 if str(r.choice_code or "").upper().endswith("L") else 0
+            st_prio = _stage_priority(r.stage)
+            score = (lang_prio, st_prio, -int(r.year or 0), float(r.percentile))
+            cat_map = course_pools.setdefault(ckey, {})
+            if r.category not in cat_map or score < cat_map[r.category][0]:
+                cat_map[r.category] = (score, r)
+            if ckey not in course_meta:
+                course_meta[ckey] = {
+                    "college_code": r.college_code,
+                    "college_name": r.college_name,
+                    "city": r.city or "",
+                    "branch": r.branch_name,
+                }
+        with _QUERY_CACHE_LOCK:
+            _QUOTA_CACHE[quota_cache_key] = (course_pools, course_meta)
+            _QUOTA_CACHE.move_to_end(quota_cache_key)
+            while len(_QUOTA_CACHE) > _QUOTA_CACHE_MAX:
+                _QUOTA_CACHE.popitem(last=False)
 
     opportunities: List[dict] = []
     for ckey, cat_map in course_pools.items():
@@ -3059,6 +3194,7 @@ class AdminRoleUpdateRequest(BaseModel):
     is_active: Optional[bool] = Field(default=None)
     reason: Optional[str] = Field(default=None, max_length=400)
     send_email: bool = Field(default=True)
+    resend_notice: bool = Field(default=False)
 
 
 class ExportAuditRequest(BaseModel):
@@ -3437,6 +3573,27 @@ def create_razorpay_order(
     if len(phone) < 10 or len(phone) > 15:
         raise HTTPException(status_code=400, detail="Please enter a valid 10-digit mobile number")
 
+    # Duplicate active-plan guard: prevent double-charging if account already owns this tier (or VIP)
+    if authed_email:
+        active_order = (
+            db.query(PaymentOrder)
+            .filter(
+                func.lower(PaymentOrder.email) == authed_email,
+                PaymentOrder.status == "approved",
+            )
+            .order_by(desc(PaymentOrder.approved_at), desc(PaymentOrder.created_at))
+            .first()
+        )
+        if active_order and (active_order.plan == "vip" or active_order.plan == plan_id):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Your Google account ({authed_email}) already has an active "
+                    f"{PLAN_CATALOG.get(active_order.plan, {}).get('name', active_order.plan.upper())} "
+                    f"(Key: {active_order.access_key}). Open 'Activate Key' or refresh your account to restore it without paying again."
+                ),
+            )
+
     amount_inr = int(PLAN_CATALOG[plan_id]["amount_inr"])
     amount_paise = amount_inr * 100
 
@@ -3805,6 +3962,11 @@ def submit_gpay_payment(
                 status_code=409,
                 detail="This UTR reference is already linked to another Google account.",
             )
+        if authed_email and not existing_owner:
+            existing_utr.email = authed_email
+            db.commit()
+            db.refresh(existing_utr)
+            existing_owner = authed_email
         return {
             "already_submitted": True,
             "order_id": existing_utr.id,
@@ -3823,6 +3985,26 @@ def submit_gpay_payment(
             "gpay_number": GPAY_NUMBER,
             "message": "This UTR was already recorded. Use your Access Key below to check activation status.",
         }
+
+    if authed_email:
+        active_order = (
+            db.query(PaymentOrder)
+            .filter(
+                func.lower(PaymentOrder.email) == authed_email,
+                PaymentOrder.status == "approved",
+            )
+            .order_by(desc(PaymentOrder.approved_at), desc(PaymentOrder.created_at))
+            .first()
+        )
+        if active_order and (active_order.plan == "vip" or active_order.plan == plan_id):
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f"Your Google account ({authed_email}) already has an active "
+                    f"{PLAN_CATALOG.get(active_order.plan, {}).get('name', active_order.plan.upper())} "
+                    f"(Key: {active_order.access_key}). Open 'Activate Key' or your Student Profile to restore it."
+                ),
+            )
 
     access_key = _generate_access_key(plan_id)
     while db.query(PaymentOrder).filter(PaymentOrder.access_key == access_key).first():
@@ -4057,6 +4239,15 @@ def admin_overview(
         "gpay_number": GPAY_NUMBER,
         "database": get_storage_info(),
         "email_notifications": get_email_delivery_status(),
+        "security_posture": {
+            "production_runtime": is_production_runtime(),
+            "admin_pin_configured": is_admin_pin_configured(),
+            "ephemeral_signing_secret": bool(
+                is_production_runtime()
+                and len(os.environ.get("CAP_SIGNING_SECRET", "").strip()) < 32
+            ),
+            "cors_strict": "*" not in ALLOWED_ORIGINS,
+        },
         "actor": {
             "identity": admin_ctx.get("actor"),
             "role": admin_ctx.get("role"),
@@ -4294,13 +4485,15 @@ def admin_update_user_role(
 
     just_suspended = old_active and not bool(user.is_active)
     just_reactivated = (not old_active) and bool(user.is_active)
+    force_suspended_resend = bool(req.resend_notice) and not bool(user.is_active)
     email_notification = None
-    if req.send_email and (just_suspended or just_reactivated):
+    if req.send_email and (just_suspended or just_reactivated or force_suspended_resend):
+        is_susp_notice = just_suspended or force_suspended_resend
         email_notification = send_account_status_email(
             recipient_email=user.email,
             full_name=user.full_name,
-            is_suspended=just_suspended,
-            reason=req.reason if just_suspended else None,
+            is_suspended=is_susp_notice,
+            reason=req.reason if is_susp_notice else None,
         )
 
     event_type = (
@@ -4734,6 +4927,49 @@ def get_current_user_profile(
     }
 
 
+@app.get("/api/payments/my-orders")
+def get_my_payment_orders(
+    user: UserAccount = Depends(_require_user),
+    db: Session = Depends(get_app_db),
+):
+    """
+    Authenticated student transaction history (strictly scoped to verified JWT email — zero IDOR).
+    Never exposes unmasked UTRs or other students' records.
+    """
+    clean_email = (user.email or "").strip().lower()
+    orders = (
+        db.query(PaymentOrder)
+        .filter(func.lower(PaymentOrder.email) == clean_email)
+        .order_by(desc(PaymentOrder.created_at))
+        .limit(25)
+        .all()
+    )
+    return {
+        "email": clean_email,
+        "count": len(orders),
+        "orders": [
+            {
+                "id": o.id,
+                "access_key": o.access_key,
+                "plan": o.plan,
+                "plan_name": PLAN_CATALOG.get(o.plan, {}).get("name", o.plan.upper()),
+                "amount_inr": o.amount_inr,
+                "payment_method": o.payment_method,
+                "status": o.status,
+                "utr_masked": mask_utr(o.utr_number),
+                "created_at": o.created_at.isoformat() if o.created_at else None,
+                "approved_at": o.approved_at.isoformat() if o.approved_at else None,
+                "entitlement_token": (
+                    issue_entitlement_token(o.access_key, o.plan, owner_email=clean_email)
+                    if o.status == "approved"
+                    else None
+                ),
+            }
+            for o in orders
+        ],
+    }
+
+
 @app.post("/api/auth/sync")
 def sync_user_profile(
     req: ProfileSyncRequest,
@@ -4744,9 +4980,15 @@ def sync_user_profile(
     if req.saved_input_type in ("percentile", "rank"):
         user.saved_input_type = req.saved_input_type
     if req.saved_score is not None:
-        user.saved_score = float(req.saved_score)
+        eff_type = user.saved_input_type or "percentile"
+        max_bound = 100.0 if eff_type == "percentile" else 500_000.0
+        min_bound = 0.01 if eff_type == "percentile" else 1.0
+        clamped = _safe_float(req.saved_score, min_bound, max_bound)
+        if clamped is not None:
+            user.saved_score = clamped
     if req.saved_category:
-        user.saved_category = sanitize_text(req.saved_category.upper(), max_len=24) or "GOPENS"
+        cand_cat = (sanitize_text(req.saved_category.upper(), max_len=24) or "").strip()
+        user.saved_category = cand_cat if re.match(r"^[A-Z0-9_\-]{2,24}$", cand_cat) else "GOPENS"
     if req.bookmarks is not None:
         cleaned_bms = []
         for item in req.bookmarks[:60]:
@@ -5274,17 +5516,26 @@ def search_acap_and_ils_seats(
     courses = matrix_data.get("courses", {})
     colleges_meta = matrix_data.get("colleges", {})
 
-    # Map college_code -> city & canonical name from DB
-    city_rows = (
-        db.query(
-            CollegeRecord.college_code,
-            CollegeRecord.college_name,
-            CollegeRecord.city,
+    # Map college_code -> city & canonical name from DB (cached with DB fingerprint)
+    fp = get_cutoff_db_fingerprint()
+    with _QUERY_CACHE_LOCK:
+        cached_cc = _COL_CITY_CACHE["data"] if _COL_CITY_CACHE["fp"] == fp else None
+    if cached_cc is not None:
+        col_city = cached_cc
+    else:
+        city_rows = (
+            db.query(
+                CollegeRecord.college_code,
+                CollegeRecord.college_name,
+                CollegeRecord.city,
+            )
+            .distinct()
+            .all()
         )
-        .distinct()
-        .all()
-    )
-    col_city = {r[0]: (r[1], r[2]) for r in city_rows}
+        col_city = {r[0]: (r[1], r[2]) for r in city_rows}
+        with _QUERY_CACHE_LOCK:
+            _COL_CITY_CACHE["fp"] = fp
+            _COL_CITY_CACHE["data"] = col_city
 
     q = (sanitize_text(search, max_len=80) or "").strip().lower()
     ct_f = (sanitize_text(city, max_len=60) or "").strip().lower()

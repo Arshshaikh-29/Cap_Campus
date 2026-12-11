@@ -104,20 +104,19 @@ def _build_account_status_content(
     esc_reason = html.escape(safe_reason)
 
     if is_suspended:
-        subject = "CAP Compass — Notice of Account Suspension"
+        subject = "CAP Compass — Your Account Has Been Suspended"
         plain_text = (
             f"Hello {safe_name},\n\n"
-            f"This is an official notification that your CAP Compass account ({recipient_email}) "
-            f"has been suspended by an administrator.\n\n"
+            f"Your CAP Compass account ({recipient_email}) has been suspended by an administrator.\n\n"
             f"Reason: {safe_reason}\n\n"
             f"What this means:\n"
-            f"• All active login sessions for {recipient_email} have been immediately revoked.\n"
-            f"• Access to CAP Compass tools, predictors, and the AI Counsellor is paused while your account is suspended.\n\n"
-            f"If you believe this suspension was made in error or wish to appeal, please reply to this email "
-            f"or contact CAP Compass Support on WhatsApp at {SUPPORT_WHATSAPP} ({SUPPORT_WA_URL}).\n\n"
+            f"- Active sign-in sessions for {recipient_email} have been signed out.\n"
+            f"- Access to CAP Compass tools, predictors, and the AI Counsellor is paused until your account is reactivated.\n\n"
+            f"If you believe this was done in error or wish to request a review, simply reply to this email "
+            f"or message CAP Compass Support on WhatsApp at {SUPPORT_WHATSAPP}.\n\n"
+            f"{PLATFORM_URL}\n\n"
             f"Regards,\n"
-            f"CAP Compass Administration Team\n"
-            f"{PLATFORM_URL}"
+            f"CAP Compass Administration Team"
         )
         html_body = f"""<!DOCTYPE html>
 <html lang="en">
@@ -125,29 +124,24 @@ def _build_account_status_content(
 <body style="margin:0;padding:24px 12px;background-color:#F8FAFC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1E293B;">
   <div style="max-width:560px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
     <div style="background:#172554;padding:22px 26px;color:#FFFFFF;">
-      <div style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#C7D2FE;">CAP Compass Security Notice</div>
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#C7D2FE;">CAP Compass Account Update</div>
       <h1 style="margin:6px 0 0;font-size:20px;font-weight:800;color:#FFFFFF;">Account Suspended</h1>
     </div>
     <div style="padding:26px;font-size:14px;line-height:1.6;color:#334155;">
       <p style="margin:0 0 14px;">Hello <strong style="color:#172554;">{esc_name}</strong>,</p>
       <p style="margin:0 0 16px;">
         Your <strong>CAP Compass</strong> account (<span style="font-family:monospace;color:#172554;">{esc_email}</span>)
-        has been suspended by a platform administrator.
+        has been suspended by an administrator.
       </p>
-      <div style="background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:14px 16px;margin:0 0 18px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#DC2626;margin-bottom:4px;">Reason Provided</div>
-        <div style="font-size:13px;color:#7F1D1D;font-weight:600;">{esc_reason}</div>
+      <div style="background:#F8FAFC;border:1px solid #CBD5E1;border-left:4px solid #DC2626;border-radius:10px;padding:12px 16px;margin:0 0 18px;">
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#DC2626;margin-bottom:4px;">Reason</div>
+        <div style="font-size:13px;color:#1E293B;font-weight:600;">{esc_reason}</div>
       </div>
-      <p style="margin:0 0 10px;font-weight:700;color:#172554;">What happens next:</p>
-      <ul style="margin:0 0 18px;padding-left:20px;color:#475569;font-size:13px;">
-        <li style="margin-bottom:6px;">All active sessions across your devices have been revoked immediately.</li>
-        <li>Sign-in access for this Google account remains paused until reactivated by an administrator.</li>
-      </ul>
-      <p style="margin:0 0 18px;font-size:13px;color:#475569;">
-        If you believe this action was taken in error or would like to request a review, please reply to this email or reach our support desk on WhatsApp:
+      <p style="margin:0 0 16px;font-size:13px;color:#475569;">
+        Your active workspace sessions have been paused. If you believe this was in error or would like to request reactivation, please reply directly to this email or contact CAP Compass Support on WhatsApp at <strong style="color:#172554;">{SUPPORT_WHATSAPP}</strong>.
       </p>
-      <a href="{SUPPORT_WA_URL}" style="display:inline-block;background:#4F46E5;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:700;padding:10px 18px;border-radius:10px;">
-        Contact Support ({SUPPORT_WHATSAPP})
+      <a href="{PLATFORM_URL}" style="display:inline-block;background:#4F46E5;color:#FFFFFF;text-decoration:none;font-size:13px;font-weight:700;padding:10px 18px;border-radius:10px;">
+        Visit CAP Compass &rarr;
       </a>
     </div>
     <div style="background:#F8FAFC;border-top:1px solid #E2E8F0;padding:14px 26px;font-size:11px;color:#94A3B8;">
@@ -206,6 +200,7 @@ def _send_via_brevo(
 ) -> None:
     payload = {
         "sender": {"name": SENDER_DISPLAY_NAME, "email": sender_email},
+        "replyTo": {"name": SENDER_DISPLAY_NAME, "email": sender_email},
         "to": [{"email": recipient_email, "name": _scrub_header(recipient_name, 80) or "Student"}],
         "subject": subject,
         "textContent": plain_text,
@@ -217,6 +212,7 @@ def _send_via_brevo(
         headers={
             "Accept": "application/json",
             "Content-Type": "application/json",
+            "User-Agent": "CAP-Compass-Mailer/1.0",
             "api-key": api_key,
         },
         method="POST",
@@ -361,6 +357,24 @@ def send_account_status_email(
                 "mailto_url": mailto_url,
                 "message": f"Notification emailed to {clean_recipient} via Brevo HTTPS API.",
             }
+        except urllib.error.HTTPError as exc:
+            detail_hint = f"HTTP {exc.code}"
+            try:
+                err_json = json.loads(exc.read().decode("utf-8", "ignore") or "{}")
+                msg_raw = sanitize_text(str(err_json.get("message") or ""), max_len=140) or ""
+                if "unrecognized ip" in msg_raw.lower() or "authorised_ips" in msg_raw.lower():
+                    detail_hint = (
+                        f"HTTP {exc.code} — Brevo blocked Render's IP. Open app.brevo.com/security/authorised_ips and click 'Deactivate blocking'"
+                    )
+                elif "key not found" in msg_raw.lower():
+                    detail_hint = (
+                        f"HTTP {exc.code} — Invalid BREVO_API_KEY (ensure you used an 'xkeysib-...' key from the API Keys tab, not the SMTP key)"
+                    )
+                elif msg_raw:
+                    detail_hint = f"HTTP {exc.code} ({msg_raw})"
+            except Exception:
+                pass
+            errors.append(f"brevo_api: {detail_hint}")
         except Exception as exc:
             errors.append(f"brevo_api: {type(exc).__name__}")
 

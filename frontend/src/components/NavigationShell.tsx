@@ -249,6 +249,13 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     title: "Resources",
     items: [
       {
+        href: "/guides",
+        label: "Cutoff Guides",
+        desc: "CAP R1–R4 & 95%ile guides",
+        icon: Layers,
+        match: (p) => p.startsWith("/guides"),
+      },
+      {
         href: "/cap-guide",
         label: "CAP Guide",
         desc: "Documents & CAP steps",
@@ -293,6 +300,7 @@ function getBreadcrumbLabel(pathname: string): { section: string; page: string }
   if (pathname.startsWith("/compare")) return { section: "Explore & Analytics", page: "Compare Colleges" };
   if (pathname.startsWith("/analytics")) return { section: "Explore & Analytics", page: "Cutoff Analytics" };
   if (pathname.startsWith("/rank-calculator")) return { section: "Explore & Analytics", page: "Rank Calculator" };
+  if (pathname.startsWith("/guides")) return { section: "Resources", page: "Cutoff & Predictor Guides" };
   if (pathname.startsWith("/cap-guide")) return { section: "Resources", page: "CAP Guide & Checklist" };
   if (pathname.startsWith("/pricing")) return { section: "Resources", page: "Plans & Pricing" };
   if (pathname.startsWith("/about")) return { section: "Resources", page: "About CAP Compass" };
@@ -498,6 +506,12 @@ export default function NavigationShell({
   };
 
   const isSignedIn = Boolean(authSession?.token);
+  const isPublicCrawlableRoute =
+    pathname === "/" ||
+    pathname.startsWith("/guides") ||
+    pathname.startsWith("/cap-guide") ||
+    pathname.startsWith("/pricing") ||
+    pathname.startsWith("/about");
   const isPublicRoute =
     pathname.startsWith("/login") || pathname.startsWith("/admin");
   const proActive = isSignedIn && isProActive(planSession);
@@ -538,8 +552,8 @@ export default function NavigationShell({
     { href: "/map", label: "Map", match: (p: string) => p.startsWith("/map") },
   ];
 
-  // Distraction-free full-viewport authentication screen when signed out (except /admin)
-  if (!pathname.startsWith("/admin")) {
+  // Distraction-free full-viewport authentication screen on protected workspace routes when signed out
+  if (!pathname.startsWith("/admin") && !isPublicCrawlableRoute) {
     if (!authHydrated) {
       return (
         <div className="min-h-screen hero-mesh-bg flex items-center justify-center">
@@ -1168,6 +1182,9 @@ export default function NavigationShell({
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+              <Link href="/guides" className="hover:text-[#4F46E5] font-medium text-[#172554]">
+                Cutoff Guides
+              </Link>
               <Link href="/pricing" className="hover:text-[#4F46E5] font-semibold text-[#4F46E5]">
                 Pricing
               </Link>
